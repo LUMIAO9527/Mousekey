@@ -337,6 +337,17 @@ if (args is ["--lease-test-worker", var leaseDirectory, var workerMode])
     ,("高频移动不淹没引擎，松开仍能结束", () => StressHost(false).GetAwaiter().GetResult())
     ,("生产端保留越界后移回的取消", () => StressHost(true).GetAwaiter().GetResult())
     ,("平台故障结束活动会话且旧引擎不能再次启用", () => FaultHost().GetAwaiter().GetResult())
+    ,("窗口调度器停止接收消息后仍能退出监听", () => {
+        var host=new EngineHost(new FakePlatform(),new Settings());
+        host.Start();
+        var previous=SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(new ClosedDispatcher());
+            if (!host.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3))) throw new Exception("Listener waited for the closed dispatcher");
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+    })
 ];
 int failures = 0;
 foreach (var (name, run) in tests) { try { run(); Console.WriteLine("PASS " + name); } catch (Exception ex) { failures++; Console.WriteLine("FAIL " + name + " : " + ex.Message); } }
@@ -418,6 +429,11 @@ static async Task StressHost(bool drag)
     for (int i = 0; i < 100000; i++) platform.Emit(new(PointerKind.Move, i % 4, 0, time + 2));
     await Task.Delay(850); platform.Left = false; platform.Emit(new(PointerKind.Up, 0, 0, Environment.TickCount64));
     await Task.Delay(100); Equal(drag ? 0 : 1, platform.Begins); Equal(drag ? 0 : 1, platform.Ends);
+}
+
+sealed class ClosedDispatcher : SynchronizationContext
+{
+    public override void Post(SendOrPostCallback callback, object? state) { }
 }
 
 sealed class Fixture

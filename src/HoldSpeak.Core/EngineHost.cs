@@ -131,9 +131,11 @@ public sealed class EngineHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (disposed) return; disposed = true;
-        platform.Pointer -= OnPointer; platform.Faulted -= OnFault; lifetime.Cancel(); await ticker;
+        platform.Pointer -= OnPointer; platform.Faulted -= OnFault; lifetime.Cancel();
+        await ticker.ConfigureAwait(false);
         platform.RecoveryRequested -= OnRecoveryRequested;
-        Post(() => { mapped.Stop(); engine.Stop(); }); queue.Writer.TryComplete(); await loop;
+        Post(() => { mapped.Stop(); engine.Stop(); }); queue.Writer.TryComplete();
+        await loop.ConfigureAwait(false);
         platform.Dispose(); lifetime.Dispose();
     }
 }
