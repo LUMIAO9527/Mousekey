@@ -6,6 +6,70 @@ namespace HoldSpeak.Windows;
 
 public static class WindowsProbe
 {
+    private sealed record Remembered(TargetSnapshot Snapshot, AutomationElement Editor);
+    private static readonly List<Remembered> editors = [];
+    private static TargetSnapshot Editable(string app, nint window, AutomationElement editor, string reason, bool remember)
+    {
+        var target = new TargetSnapshot(Editability.Editable, app, window.ToInt64(), editor.Current.ControlType.ProgrammaticName,
+            reason, string.Join(".", editor.GetRuntimeId()));
+        if (remember) lock (editors)
+        {
+            editors.RemoveAll(e => e.Snapshot.WindowId == target.WindowId && e.Snapshot.ControlId == target.ControlId);
+            editors.Add(new(target,editor));
+            if (editors.Count > 12) editors.RemoveAt(0);
+        }
+        return target;
+    }
+
+    public static TargetSnapshot FocusForCommit(TargetSnapshot target, long fromWindow, long deadline)
+    {
+        TargetSnapshot Missing() => target with { Editability=Editability.Unknown, Reason="editor_unavailable" };
+        Remembered? saved;
+        lock (editors) saved = editors.Find(e => e.Snapshot.WindowId == target.WindowId && e.Snapshot.ControlId == target.ControlId &&
+            e.Snapshot.AppId == target.AppId);
+        if (saved == null || Environment.TickCount64 >= deadline || Native.ForegroundRoot().ToInt64() != fromWindow) return Missing();
+        var hwnd = (nint)target.WindowId;
+        try
+        {
+            Native.GetWindowThreadProcessId(hwnd,out uint pid);
+            if (saved.Editor.Current.ProcessId != pid || !saved.Editor.Current.IsEnabled ||
+                !WindowsPlatform.AppId(hwnd).Equals(target.AppId,StringComparison.OrdinalIgnoreCase)) return Missing();
+            var from = (nint)fromWindow;
+            if (Environment.TickCount64 >= deadline || Native.ForegroundRoot() != from) return Missing();
+            if (Native.GetForegroundWindow() != hwnd) Native.SetForegroundWindow(hwnd);
+            var foreground = Native.ForegroundRoot();
+            if ((foreground != hwnd && foreground != from) || Environment.TickCount64 >= deadline) return Missing();
+            if (foreground != hwnd || !HasFocus(saved.Editor)) saved.Editor.SetFocus();
+
+            bool activatedRoot = false;
+            while (Environment.TickCount64 < deadline)
+            {
+                var raw = Native.GetForegroundWindow();
+                foreground = Native.RootWindow(raw);
+                // Focusing a Chromium editor can activate its native renderer child.
+                // Restore the top-level window for the IME's finishing shortcut.
+                if (foreground == hwnd && raw != hwnd && !activatedRoot)
+                {
+                    activatedRoot = true;
+                    Native.SetForegroundWindow(hwnd);
+                    continue;
+                }
+                if (foreground == hwnd && HasFocus(saved.Editor)) return target;
+                if (foreground != hwnd && foreground != from) break;
+                Thread.Sleep(15);
+            }
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or
+            System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
+        return Missing();
+    }
+    private static bool HasFocus(AutomationElement editor)
+    {
+        var node=AutomationElement.FocusedElement;
+        for (int i=0; i<8 && node!=null; i++,node=TreeWalker.ControlViewWalker.GetParent(node))
+            if (Automation.Compare(node,editor)) return true;
+        return false;
+    }
     public static void Warmup() => _ = AutomationElement.RootElement;
     internal static bool IsWebDocumentContainer(AutomationElement node)
     {
@@ -18,9 +82,9 @@ public static class WindowsProbe
     }
     public static TargetSnapshot Inspect(double x, double y, bool requireFocus = true, bool focusOnly = false)
     {
-        var window = Native.GetForegroundWindow(); string app = WindowsPlatform.AppId(window);
+        var window = Native.ForegroundRoot(); string app = WindowsPlatform.AppId(window);
         TargetSnapshot Reject(string reason, string type = "") => new(Editability.Unknown, app, window.ToInt64(), type, reason);
-        if (app.Equals("HoldSpeak.App.exe", StringComparison.OrdinalIgnoreCase)) return new(Editability.NotEditable, app, window.ToInt64(), "", "own_window");
+        if (app.Equals("HoldSpeak.App.exe", StringComparison.OrdinalIgnoreCase) || app.Equals("HoldSpeak.exe", StringComparison.OrdinalIgnoreCase)) return new(Editability.NotEditable, app, window.ToInt64(), "", "own_window");
         try
         {
             var focused = AutomationElement.FocusedElement;
@@ -52,7 +116,7 @@ public static class WindowsProbe
                     overlayBounds.Height <= locationBounds.Height * 1.5;
                 if (popup && parent?.Current.ClassName == "LocationBarView" && aligned &&
                     focused.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) && pattern is ValuePattern writable && !writable.Current.IsReadOnly)
-                    return new(Editability.Editable, app, window.ToInt64(), focused.Current.ControlType.ProgrammaticName, "editable_omnibox_overlay", string.Join(".", focused.GetRuntimeId()));
+                    return Editable(app,window,focused,"editable_omnibox_overlay",requireFocus);
             }
             for (int i = 0; pointed != null && i < 6; i++, pointed = walker.GetParent(pointed))
             {
@@ -77,12 +141,12 @@ public static class WindowsProbe
                         return new(Editability.NotEditable, app, window.ToInt64(), type, "read_only");
                     }
                     if (current.ControlType == ControlType.Edit || current.ControlType == ControlType.Document)
-                        return new(Editability.Editable, app, window.ToInt64(), type, "editable_value", string.Join(".", pointed.GetRuntimeId()));
+                        return Editable(app,window,pointed,"editable_value",requireFocus);
                 }
                 if ((current.ControlType == ControlType.Edit || current.ControlType == ControlType.Document) && pointed.TryGetCurrentPattern(TextPattern.Pattern, out var text) && text is TextPattern pattern)
                 {
                     var readOnly = pattern.DocumentRange.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
-                    if (readOnly is false) return new(Editability.Editable, app, window.ToInt64(), type, "editable_text", string.Join(".", pointed.GetRuntimeId()));
+                    if (readOnly is false) return Editable(app,window,pointed,"editable_text",requireFocus);
                     if (readOnly is true)
                         return IsWebDocumentContainer(pointed) ? new(Editability.Unknown, app, window.ToInt64(), type, "document_container", string.Join(".", pointed.GetRuntimeId())) : new(Editability.NotEditable, app, window.ToInt64(), type, "read_only");
                 }

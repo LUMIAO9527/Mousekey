@@ -9,7 +9,7 @@ using HoldSpeak.Windows;
 // Uses a dedicated browser profile and our own local fixture; never inspects user tabs.
 string browser = args.FirstOrDefault() ?? @"C:\Program Files\Google\Chrome\Application\chrome.exe";
 if (!File.Exists(browser)) { Console.Error.WriteLine("Browser executable missing; pass its absolute path."); return 2; }
-string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+string root = Environment.GetEnvironmentVariable("HOLDSPEAK_TEST_ARTIFACTS") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 string directory = Path.Combine(root, "artifacts", "browser-tests", Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(directory);
 string fixture = Path.Combine(directory, "fixture.html");
@@ -25,6 +25,18 @@ File.WriteAllText(fixture, """
 """);
 var info = new ProcessStartInfo(browser) { UseShellExecute = false };
 foreach (var argument in new[] { "--user-data-dir=" + Path.Combine(directory, "profile"), "--no-first-run", "--no-default-browser-check", "--window-size=920,800", new Uri(fixture).AbsoluteUri }) info.ArgumentList.Add(argument);
+bool formOnly = args.Contains("--forms-only");
+if (formOnly)
+{
+    info.ArgumentList.RemoveAt(info.ArgumentList.Count-1);
+    var address = new Uri(fixture);
+    if (Uri.TryCreate(Environment.GetEnvironmentVariable("HOLDSPEAK_BROWSER_FIXTURE_URL"),UriKind.Absolute,out var local) &&
+        local.Scheme == Uri.UriSchemeHttp && local.IsLoopback) address=local;
+    info.ArgumentList.Add("--app="+address.AbsoluteUri);
+    info.ArgumentList.Add("--force-renderer-accessibility");
+    info.ArgumentList.Add("--disable-extensions");
+    info.ArgumentList.Add("--disable-background-networking");
+}
 using var process = Process.Start(info) ?? throw new IOException("Cannot launch isolated browser");
 int failures = 0;
 var cases = new List<BrowserCase>();
@@ -51,6 +63,11 @@ try
         if (!passed) failures++;
         cases.Add(new(name, passed, target.Editability, target.ControlType, target.Reason));
         Console.WriteLine($"{(passed ? "PASS" : "FAIL")} {name}: {target.ControlType}/{target.Editability}/{target.Reason}");
+    }
+    if (formOnly)
+    {
+        Console.WriteLine($"Browser form recognition: {cases.Count-failures} passed, {failures} failed; window={window.Current.Name}");
+        return failures==0?0:1;
     }
     var editors = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
     AutomationElement? addressBar = null;

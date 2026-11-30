@@ -4,14 +4,21 @@ namespace HoldSpeak.Core;
 // after process termination; the persistent file must never be deleted as cleanup.
 public sealed class ListenerLease : IDisposable
 {
-    private FileStream? handle;
-    private ListenerLease(FileStream handle) => this.handle = handle;
+    private IDisposable? handle;
+    private ListenerLease(IDisposable handle) => this.handle = handle;
 
     public static string DefaultDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HoldSpeak", "runtime");
 
     public static ListenerLease Acquire(string? directory = null)
     {
+        if (directory == null && OperatingSystem.IsWindows())
+        {
+            var handle = new EventWaitHandle(false, EventResetMode.ManualReset, "Local\\HoldSpeak.InputListener", out bool created);
+            if (created) return new(handle);
+            handle.Dispose();
+            throw new IOException("另一个左键说实例正在监听鼠标。");
+        }
         Directory.CreateDirectory(directory ?? DefaultDirectory);
         try
         {

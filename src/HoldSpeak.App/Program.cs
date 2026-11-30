@@ -110,65 +110,13 @@ internal static class Program
         return 0;
     }
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<DesktopApp>().UsePlatformDetect();
-    private static int RecoveryWorker()
-    {
-        Console.InputEncoding = new UTF8Encoding(false); Console.OutputEncoding = new UTF8Encoding(false);
-        Key[] keys = [];
-        try
-        {
-            while (true)
-            {
-                // Console.In is a synchronized reader; ReadLineAsync can block synchronously.
-                // Keep its one outstanding read on a background worker so the watchdog deadline runs.
-                var pending = Task.Run(Console.ReadLine);
-                if (!pending.Wait(2000)) break;
-                var line = pending.Result; if (line == null) break;
-                var message = JsonSerializer.Deserialize<RecoveryMessage>(line) ?? throw new InvalidDataException();
-                if (message.Keys.Length > 5 || message.Keys.Any(k => !Enum.IsDefined(k))) throw new InvalidDataException();
-                keys = message.Keys; Console.WriteLine("ok");
-            }
-        }
-        catch (IOException) { }
-        catch (Exception ex) when (ex is JsonException or InvalidDataException) { }
-        finally
-        {
-            if (keys.Length > 0)
-            {
-                try
-                {
 #if WINDOWS
-                    WindowsPlatform.RecoverKeys(keys);
+    private static int RecoveryWorker() => InputWorkers.Recover(WindowsPlatform.RecoverKeys);
+    private static void ProbeWorker() => InputWorkers.Probe(WindowsProbe.Warmup, WindowsProbe.Inspect, WindowsProbe.FocusForCommit);
 #else
-                    MacPlatform.RecoverKeys(keys);
+    private static int RecoveryWorker() => InputWorkers.Recover(MacPlatform.RecoverKeys);
+    private static void ProbeWorker() => InputWorkers.Probe(MacProbe.Warmup, MacProbe.Inspect);
 #endif
-                }
-                catch { /* Best effort: protected desktops and revoked permissions can reject release. */ }
-            }
-        }
-        return 0;
-    }
-    private static void ProbeWorker()
-    {
-        Console.InputEncoding = new UTF8Encoding(false); Console.OutputEncoding = new UTF8Encoding(false);
-        string? line;
-        while ((line = Console.ReadLine()) != null)
-        {
-            TargetSnapshot result;
-            try
-            {
-                var point = JsonSerializer.Deserialize<ProbePoint>(line);
-#if WINDOWS
-                if (point.Warmup) { WindowsProbe.Warmup(); result = new(Editability.Unknown, "", 0, "", "ready"); }
-                else result = WindowsProbe.Inspect(point.X, point.Y, point.RequireFocus, point.FocusOnly);
-#else
-                if (point.Warmup) { MacProbe.Warmup(); result = new(Editability.Unknown, "", 0, "", "ready"); }
-                else result = MacProbe.Inspect(point.X, point.Y, point.RequireFocus, point.FocusOnly);
-#endif
-            }
-            catch { result = new(Editability.Unknown, "", 0, "", "probe_failed"); }
-            Console.WriteLine(JsonSerializer.Serialize(result));
-        }
-    }
     internal static IDesktopPlatform CreatePlatform()
     {
 #if WINDOWS

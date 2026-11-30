@@ -25,8 +25,9 @@ if (args is ["--lease-test-worker", var leaseDirectory, var workerMode])
     catch (IOException) { Console.WriteLine("busy"); return 3; }
 }
 
-var tests = new (string Name, Action Run)[]
-{
+(string Name, Action Run)[] tests =
+[
+    .. MappingChecks.Cases,
     ("黑名单窗口按下后切入允许应用，阈值按最新前台判断", () => {
         foreach (bool automatic in new[] { false, true })
         {
@@ -294,7 +295,7 @@ var tests = new (string Name, Action Run)[]
         { bool rejected = false; try { ConfigurationStore.Parse(json); } catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException) { rejected = true; } Equal(true, rejected); }
     }),
     ("微信输入法预设与通用示例可加载", () => {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var root = Environment.GetEnvironmentVariable("HOLDSPEAK_TEST_SOURCE") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
         foreach (var name in new[] { "example.json", "wetype-windows.json" }) ConfigurationStore.Parse(File.ReadAllText(Path.Combine(root, "profiles", name)));
     }),
     ("自定义快捷键可往返保存，数字别名不接受枚举编号", () => {
@@ -305,7 +306,7 @@ var tests = new (string Name, Action Run)[]
         rejected = false; try { (settings with { Profiles = [new() { MacKeys = [Key.F24] }] }).Validate(); } catch (InvalidDataException) { rejected = true; } Equal(true, rejected);
     }),
     ("公开 schema 的快捷键范围与两个平台一致", () => {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var root = Environment.GetEnvironmentVariable("HOLDSPEAK_TEST_SOURCE") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
         using var schema = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "schemas/settings.schema.json")));
         foreach (bool mac in new[] { false, true })
         {
@@ -315,7 +316,7 @@ var tests = new (string Name, Action Run)[]
         }
     }),
     ("损坏配置从有效备份恢复，重新保存不污染备份", () => {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var root = Environment.GetEnvironmentVariable("HOLDSPEAK_TEST_ARTIFACTS") ?? Path.GetTempPath();
         string directory = Path.Combine(root, "artifacts", "tests", "HoldSpeak-test-" + Guid.NewGuid().ToString("N"));
         string path = Path.Combine(directory, "settings.json");
         try
@@ -336,7 +337,7 @@ var tests = new (string Name, Action Run)[]
     ,("高频移动不淹没引擎，松开仍能结束", () => StressHost(false).GetAwaiter().GetResult())
     ,("生产端保留越界后移回的取消", () => StressHost(true).GetAwaiter().GetResult())
     ,("平台故障结束活动会话且旧引擎不能再次启用", () => FaultHost().GetAwaiter().GetResult())
-};
+];
 int failures = 0;
 foreach (var (name, run) in tests) { try { run(); Console.WriteLine("PASS " + name); } catch (Exception ex) { failures++; Console.WriteLine("FAIL " + name + " : " + ex.Message); } }
 Console.WriteLine($"{tests.Length - failures}/{tests.Length} passed"); return failures == 0 ? 0 : 1;
@@ -434,7 +435,16 @@ sealed class FakePlatform : IDesktopPlatform
 {
     internal bool Left, ReleaseDuringBegin, FailBegin;
     internal string App = "editor.exe", LastProfile = "";
-    internal int Begins, Ends;
+    internal int Begins, Ends, ExternalEnds;
+    internal MouseKey? SideDown;
+    internal Func<IRecordingWatch?>? Recording;
+    internal Func<TargetSnapshot,long,CommitFocus>? CommitTarget;
+    public CommitFocus FocusForCommit(TargetSnapshot editor, long fromWindow) => CommitTarget?.Invoke(editor,fromWindow) ?? CommitFocus.Unchanged;
+    public IRecordingWatch? WatchForRecording() => Recording?.Invoke();
+    internal VoiceProfile? Sent;
+    internal readonly List<(long Stroke, bool Used)> Resolved = [];
+    public bool IsDown(MouseKey button) => button == MouseKey.Left ? Left : button == SideDown;
+    public void ResolveStroke(PointerEvent stroke, bool used) => Resolved.Add((stroke.Stroke,used));
     internal InputMethodInfo? Input;
     internal int InputReads, AppReads;
     internal Action? OnInputRead;
@@ -453,7 +463,7 @@ sealed class FakePlatform : IDesktopPlatform
     internal void Fail() => Faulted?.Invoke("test failure");
     internal void Emit(PointerEvent pointer) => Pointer?.Invoke(pointer);
     public void Start() { }
-    public IInputSession Begin(VoiceProfile profile, bool releaseMouse) { Begins++; LastProfile = profile.Id; LastMode = profile.Mode; if (FailBegin) throw new IOException("injected"); if (ReleaseDuringBegin) Left = false; return new Lease(this); }
+    public IInputSession Begin(VoiceProfile profile, bool releaseMouse) { Begins++; Sent=profile; LastProfile = profile.Id; LastMode = profile.Mode; if (FailBegin) throw new IOException("injected"); if (ReleaseDuringBegin) Left = false; return new Lease(this); }
     public void EmergencyRelease() { }
     public void Dispose() { }
     sealed class ProbeStub : ITargetProbe
@@ -464,6 +474,7 @@ sealed class FakePlatform : IDesktopPlatform
     {
         private bool ended;
         public void End() { if (!ended) { ended = true; owner.Ends++; } }
+        public void EndExternally() { if (!ended) { owner.ExternalEnds++; End(); } }
         public void Dispose() => End();
     }
 }

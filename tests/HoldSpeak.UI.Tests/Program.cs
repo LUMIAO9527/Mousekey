@@ -377,7 +377,8 @@ static MainWindow CreateWindow(Func<IDesktopPlatform> platform, Func<Application
 static void CheckAutoStartRegistration()
 {
     var isolatedKey = @"Software\HoldSpeak\Tests\" + Guid.NewGuid().ToString("N");
-    var service = new AutoStart(Environment.ProcessPath!, Path.Combine(Path.GetTempPath(), "左键说 & settings"), runKey: isolatedKey);
+    string executable = Environment.GetEnvironmentVariable("HOLDSPEAK_TEST_APP") ?? Environment.ProcessPath!;
+    var service = new AutoStart(executable, Path.Combine(Path.GetTempPath(), "左键说 & settings"), runKey: isolatedKey);
     var xml = System.Xml.Linq.XDocument.Parse(service.MacPlist);
     if (!xml.Descendants("array").Single().Elements("string").Select(e => e.Value).SequenceEqual(service.Arguments)) throw new Exception("Mac arguments escaped incorrectly");
     if (AutoStart.QuoteWindowsArgument("a b\\") != "\"a b\\\\\"" || AutoStart.QuoteWindowsArgument("a\"b") != "\"a\\\"b\"") throw new Exception("Windows quoting failed");
@@ -388,7 +389,7 @@ static void CheckAutoStartRegistration()
         service.SetEnabled(true);
         using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(isolatedKey))
             if (key?.GetValue("HoldSpeak") as string != service.WindowsCommand) throw new Exception("Startup command not persisted exactly");
-        if (!service.IsEnabled() || !new AutoStart(Environment.ProcessPath!, service.Arguments[3], runKey: isolatedKey).IsEnabled()) throw new Exception("System registration not retained");
+        if (!service.IsEnabled() || !new AutoStart(executable, service.Arguments[3], runKey: isolatedKey).IsEnabled()) throw new Exception("System registration not retained");
         service.SetEnabled(false);
         if (service.IsEnabled()) throw new Exception("Registration not removed");
     }

@@ -21,6 +21,18 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--recovery-stdio"]) return InputWorkers.Recover(WindowsPlatform.RecoverKeys);
+        if (args is ["--probe-stdio"])
+        {
+            var thread = new Thread(() => InputWorkers.Probe(WindowsProbe.Warmup, WindowsProbe.Inspect, WindowsProbe.FocusForCommit));
+            thread.SetApartmentState(ApartmentState.MTA); thread.Start(); thread.Join(); return 0;
+        }
+        if (args is ["--marked-gesture-host"]) return CompactIntegration.MarkedHost();
+        if (args is ["--marked-gesture-host", var settings]) return CompactIntegration.MarkedHost(settings);
+        if (args is ["--wetype-live", var path, var wav]) return WeTypeLive.Run(path, wav);
+        if (args.Contains("--compact")) return PortableChecks.Run();
+        if (args.Contains("--updates")) return UpdateChecks.Run().GetAwaiter().GetResult();
+        if (args.Contains("--interactive-mouse")) return CompactIntegration.Run();
         var app = new Application();
         if (args.Contains("--recovery-only"))
         {
@@ -53,7 +65,7 @@ internal static class Program
                 await Check(rich, Editability.Editable, "editable Document rich text");
                 await Check(richReadOnly, Editability.NotEditable, "read-only Document rich text");
                 await Check(button, Editability.NotEditable, "explicit non-input button");
-                FocusFixture(edit); await Task.Delay(80);
+                await FocusFixtureAsync(edit);
                 var hoverPoint = rich.PointToScreen(new Point(30, 20));
                 var hover = await Task.Run(() => WindowsProbe.Inspect(hoverPoint.X, hoverPoint.Y, false));
                 var strict = await Task.Run(() => WindowsProbe.Inspect(hoverPoint.X, hoverPoint.Y));
@@ -61,19 +73,20 @@ internal static class Program
                 var passwordPoint = password.PointToScreen(new Point(30, 20));
                 var secret = await Task.Run(() => WindowsProbe.Inspect(passwordPoint.X, passwordPoint.Y, false));
                 Assert(secret.Editability == Editability.NotEditable, "hover excludes password field");
-                FocusFixture(edit); await Task.Delay(80);
+                await FocusFixtureAsync(edit);
                 var editPoint = edit.PointToScreen(new Point(30, 20));
                 var initialTarget = await Task.Run(() => WindowsProbe.Inspect(editPoint.X, editPoint.Y));
                 edit.Margin = new Thickness(120, 10, 10, 10); window.UpdateLayout(); await Task.Delay(80);
                 var oldPoint = await Task.Run(() => WindowsProbe.Inspect(editPoint.X, editPoint.Y));
                 var retained = await Task.Run(() => WindowsProbe.Inspect(editPoint.X, editPoint.Y, true, true));
                 Assert(oldPoint.Editability != Editability.Editable && retained.Editability == Editability.Editable && retained.ControlId == initialTarget.ControlId && retained.WindowId == initialTarget.WindowId, "active focus survives editor movement beyond original pointer position");
-                FocusFixture(password); await Task.Delay(80);
+                await FocusFixtureAsync(password);
                 var activeSecret = await Task.Run(() => WindowsProbe.Inspect(-9999, -9999, true, true));
                 Assert(activeSecret.Editability == Editability.NotEditable && activeSecret.Reason == "password_field", "active focus still excludes password");
-                FocusFixture(readOnly); await Task.Delay(80);
+                await FocusFixtureAsync(readOnly);
                 var activeReadOnly = await Task.Run(() => WindowsProbe.Inspect(-9999, -9999, true, true));
                 Assert(activeReadOnly.Editability == Editability.NotEditable, "active focus still excludes read-only field");
+                CheckChildWindowIdentity(new WindowInteropHelper(window).Handle);
                 using var platform = new WindowsPlatform();
                 bool rejected = false;
                 try { platform.Begin(new(), false); } catch (InvalidOperationException) { rejected = true; }
@@ -86,9 +99,26 @@ internal static class Program
         };
         app.Run(window); Console.WriteLine($"Windows integration failures: {failures}"); return failures == 0 ? 0 : 1;
     }
+    private static void CheckChildWindowIdentity(nint parent)
+    {
+        const uint childWindow = 0x40000000;
+        var child = CreateWindowExW(0, "STATIC", "", childWindow, 0, 0, 1, 1, parent, 0, 0, 0);
+        if (child == 0) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            Assert(Native.RootWindow(child) == parent && Native.RootWindow(parent) == parent,
+                "a native editor child and its top-level window identify the same dictation target");
+        }
+        finally { DestroyWindow(child); }
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern nint CreateWindowExW(uint exStyle, string cls, string title, uint style,
+        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
+    [DllImport("user32.dll")] private static extern bool DestroyWindow(nint window);
+
     private static async Task Check(Control control, Editability expected, string name)
     {
-        FocusFixture(control); await Task.Delay(80);
+        await FocusFixtureAsync(control);
         var point = control.PointToScreen(new Point(30, 20));
         Console.WriteLine($"fixture PID={Environment.ProcessId}, control={control.GetType().Name}, keyboardFocus={control.IsKeyboardFocused}, point={point}");
         var result = await Task.Run(() => WindowsProbe.Inspect(point.X, point.Y));
@@ -96,7 +126,18 @@ internal static class Program
         Assert(result.Editability == expected, $"{name}: {result.Editability}/{result.Reason}");
     }
     private static void Assert(bool yes, string name) { if (!yes) { failures++; Console.WriteLine("FAIL " + name); } else Console.WriteLine("PASS " + name); }
-    private static void FocusFixture(Control control)
+    internal static async Task FocusFixtureAsync(Control control)
+    {
+        FocusFixture(control);
+        await Task.Delay(80);
+        var hwnd = new WindowInteropHelper(Window.GetWindow(control)).Handle;
+        if (GetForegroundWindow() != hwnd)
+        {
+            await WeTypeLive.Click(control);
+            await Task.Delay(80);
+        }
+    }
+    internal static void FocusFixture(Control control)
     {
         var fixture = Window.GetWindow(control)!;
         var hwnd = new WindowInteropHelper(fixture).Handle;
@@ -178,7 +219,7 @@ internal static class Program
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PostMessage(nint window, uint message, nuint param, nint data);
     private static async Task CheckRecovery()
     {
-        string exe = Path.GetFullPath("src/HoldSpeak.App/bin/Debug/net10.0-windows/HoldSpeak.App.exe");
+        string exe = Environment.GetEnvironmentVariable("HOLDSPEAK_TEST_APP") ?? Path.GetFullPath("src/HoldSpeak.App/bin/Debug/net10.0-windows/HoldSpeak.App.exe");
         if (!File.Exists(exe)) { Assert(false, "build application before recovery integration test"); return; }
         // Empty journals measure warm guardian round trips without injecting any keys.
         using (var child = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, ArgumentList = { "--recovery-stdio" } })!)

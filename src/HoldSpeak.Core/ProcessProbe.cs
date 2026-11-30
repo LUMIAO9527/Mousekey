@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace HoldSpeak.Core;
 
-public readonly record struct ProbePoint(double X, double Y, bool Warmup = false, bool RequireFocus = true, bool FocusOnly = false);
+public readonly record struct ProbePoint(double X, double Y, bool Warmup = false, bool RequireFocus = true, bool FocusOnly = false, TargetSnapshot? CommitTarget = null, long FromWindow = 0, long Deadline = 0);
 // Blocking accessibility providers are isolated behind a replaceable child process.
 public sealed class ProcessProbe : ITargetProbe, IDisposable
 {
@@ -16,7 +16,7 @@ public sealed class ProcessProbe : ITargetProbe, IDisposable
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("无法定位程序路径。");
         var info = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            info.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly()!.Location);
+            info.ArgumentList.Add(Path.GetFullPath(Environment.GetCommandLineArgs()[0]));
         info.ArgumentList.Add(argument); return info;
     }
     public async Task<TargetSnapshot> ProbeAsync(double x, double y, CancellationToken cancellationToken)
@@ -25,6 +25,8 @@ public sealed class ProcessProbe : ITargetProbe, IDisposable
         => await RequestAsync(new(x, y, RequireFocus: false), cancellationToken);
     public async Task<TargetSnapshot> ActiveAsync(double x, double y, CancellationToken cancellationToken)
         => await RequestAsync(new(x, y, FocusOnly: true), cancellationToken);
+    public Task<TargetSnapshot> FocusForCommit(TargetSnapshot target, long from, CancellationToken token) =>
+        RequestAsync(new(0,0,CommitTarget:target,FromWindow:from,Deadline:Environment.TickCount64+650),token);
     public async Task WarmupAsync(CancellationToken cancellationToken)
     {
         var result = await RequestAsync(new(0, 0, true), cancellationToken);

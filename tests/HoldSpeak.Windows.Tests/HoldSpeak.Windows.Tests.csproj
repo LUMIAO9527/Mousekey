@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>Exe</OutputType></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/HoldSpeak.Windows/HoldSpeak.Windows.csproj" /></ItemGroup>
+  <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ApplicationManifest>../../src/HoldSpeak.App/app.manifest</ApplicationManifest><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../src/HoldSpeak.Windows/HoldSpeak.Windows.csproj" /><ProjectReference Include="../../src/HoldSpeak.Compact/HoldSpeak.Compact.csproj" /></ItemGroup>
 </Project>

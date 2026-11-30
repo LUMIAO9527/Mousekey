@@ -1,6 +1,6 @@
 using System.Text;
+using HoldSpeak.Core;
 using System.Xml.Linq;
-using Microsoft.Win32;
 
 namespace HoldSpeak.App;
 
@@ -13,29 +13,19 @@ public interface IAutoStart
 // System registration is the source of truth; importing settings does not change login items.
 public sealed class AutoStart : IAutoStart
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "HoldSpeak";
-    private readonly string executable, configuration, agentPath, runKey;
+    private readonly WindowsLoginItem windows;
+    private readonly string executable, configuration, agentPath;
     public AutoStart(string executable, string configuration, string? agentPath = null, string? runKey = null)
     {
         this.executable = Path.GetFullPath(executable);
         this.configuration = Path.GetFullPath(configuration);
-        this.runKey = runKey ?? RunKey;
+        windows = new(this.executable, this.configuration, runKey);
         this.agentPath = agentPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "LaunchAgents", "org.holdspeak.app.plist");
     }
     public static IAutoStart Create() => new AutoStart(Environment.ProcessPath ?? throw new InvalidOperationException(L.T("无法确定程序路径。")), AppPaths.Directory);
     public string[] Arguments => [executable, "--autostart", "--config-dir", configuration];
-    public string WindowsCommand => string.Join(" ", Arguments.Select(QuoteWindowsArgument));
-    public static string QuoteWindowsArgument(string argument)
-    {
-        var result = new StringBuilder("\""); int slashes = 0;
-        foreach (char c in argument)
-        {
-            if (c == '\\') { slashes++; continue; }
-            result.Append('\\', c == '"' ? slashes * 2 + 1 : slashes); result.Append(c); slashes = 0;
-        }
-        return result.Append('\\', slashes * 2).Append('"').ToString();
-    }
+    public string WindowsCommand => windows.Command;
+    public static string QuoteWindowsArgument(string argument) => WindowsLoginItem.Quote(argument);
     public string MacPlist => new XDocument(new XDeclaration("1.0", "UTF-8", null),
         new XDocumentType("plist", "-//Apple//DTD PLIST 1.0//EN", "http://www.apple.com/DTDs/PropertyList-1.0.dtd", null),
         new XElement("plist", new XAttribute("version", "1.0"), new XElement("dict",
@@ -44,11 +34,7 @@ public sealed class AutoStart : IAutoStart
             new XElement("key", "RunAtLoad"), new XElement("true")))).ToString();
     public bool IsEnabled()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            using var run = Registry.CurrentUser.OpenSubKey(runKey);
-            return string.Equals(run?.GetValue(ValueName) as string, WindowsCommand, StringComparison.Ordinal);
-        }
+        if (OperatingSystem.IsWindows()) return windows.IsEnabled();
         if (OperatingSystem.IsMacOS())
         {
             if (!File.Exists(agentPath)) return false;
@@ -62,13 +48,7 @@ public sealed class AutoStart : IAutoStart
     {
         if (enabled && (!File.Exists(executable) || Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException(L.T("请使用发布包中的程序设置开机自启动。"));
-        if (OperatingSystem.IsWindows())
-        {
-            using var run = Registry.CurrentUser.CreateSubKey(runKey, true);
-            if (enabled) run.SetValue(ValueName, WindowsCommand, RegistryValueKind.String);
-            else run.DeleteValue(ValueName, false);
-            return;
-        }
+        if (OperatingSystem.IsWindows()) { windows.SetEnabled(enabled); return; }
         if (OperatingSystem.IsMacOS())
         {
             if (!enabled) { File.Delete(agentPath); return; }

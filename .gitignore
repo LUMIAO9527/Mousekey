@@ -1,6 +1,9 @@
 **/bin/
 **/obj/
 .tools/
+_wip/
+/LOG.md
+release/
 artifacts/
 .vs/
 *.user

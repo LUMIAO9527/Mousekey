@@ -1,0 +1,124 @@
+<UserControl x:Class="HoldSpeak.Compact.MappingCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:HoldSpeak.Compact" Focusable="False">
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="KeyFace" StartPoint=".25,0" EndPoint=".8,1">
+            <GradientStop Color="#F5F5FC" Offset="0"/><GradientStop Color="#DEE2EF" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="Ink" Color="#69718A"/>
+        <Geometry x:Key="MappingLink">
+            M1.4,7.45 H4 Q4.96,7.45 5.28,8.28 H6.5 C7.82,8.28 8.38,7.64 9.03,6.52 L10.02,4.82
+            C10.99,3.14 12.21,2.55 14.08,2.55 H14.63 V2.05 Q14.63,1.3 15.45,1.3 H17.55 Q18.1,1.3 18.5,1.66
+            L20.12,3.03 Q20.74,3.58 20.13,4.17 L18.54,5.72 Q18.16,6.1 17.58,6.1 H15.48 Q14.65,6.1 14.65,5.31
+            V4.82 H14.06 C12.96,4.82 12.42,5.3 11.8,6.39 L10.79,8.17 C9.82,9.86 8.5,10.56 6.55,10.56 H5.3
+            Q4.98,11.48 4.05,11.48 H1.4 Q.25,11.48 .25,10.35 V8.55 Q.25,7.45 1.4,7.45 Z
+        </Geometry>
+    </UserControl.Resources>
+    <Grid>
+        <Border x:Name="Surface" CornerRadius="{DynamicResource CardRadius}" BorderThickness="1" IsHitTestVisible="False">
+            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#79FFFFFF" Offset="0"/><GradientStop Color="#44F6F6FD" Offset="1"/>
+            </LinearGradientBrush></Border.Background>
+            <Border.BorderBrush><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#B8FFFFFF" Offset="0"/><GradientStop Color="#72FFFFFF" Offset=".55"/>
+                <GradientStop Color="#468F99B2" Offset="1"/>
+            </LinearGradientBrush></Border.BorderBrush>
+        </Border>
+        <Grid x:Name="Diagram" VerticalAlignment="Center" UseLayoutRounding="False">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Button x:Name="Shortcut" AutomationProperties.AutomationId="Shortcut" Style="{DynamicResource Endpoint}" Padding="0" ToolTip="录制快捷键">
+                <Grid x:Name="ShortcutGroup">
+                    <Grid.RowDefinitions><RowDefinition x:Name="GraphicRow" Height="28"/><RowDefinition x:Name="CaptionGap" Height="3"/><RowDefinition x:Name="CaptionRow" Height="16"/></Grid.RowDefinitions>
+                    <Viewbox x:Name="KeyFit" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid x:Name="KeyGraphic" Width="51" Height="27">
+                            <Border CornerRadius="6.8" Background="#818BA5"/>
+                            <Border CornerRadius="5.4" Margin="1.35,1.3,1.35,3.7" Background="{StaticResource KeyFace}" Padding="3,0">
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <StackPanel TextElement.Foreground="#4F5970" TextElement.FontWeight="SemiBold">
+                                        <TextBlock x:Name="KeyLegend" TextAlignment="Center" FontSize="11"/>
+                                        <TextBlock x:Name="KeyContinuation" TextAlignment="Center" FontSize="10.5" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </Viewbox>
+                            </Border>
+                        </Grid>
+                    </Viewbox>
+                    <Viewbox x:Name="KeyCaption" Grid.Row="2" StretchDirection="DownOnly" HorizontalAlignment="Center">
+                        <TextBlock x:Name="ShortcutText" Style="{DynamicResource Caption}" TextWrapping="NoWrap"/>
+                    </Viewbox>
+                </Grid>
+            </Button>
+            <Viewbox x:Name="Direction" Grid.Column="1" HorizontalAlignment="Center"
+                     VerticalAlignment="Center" IsHitTestVisible="False" SnapsToDevicePixels="False">
+                <Path x:Name="Connector" Data="{StaticResource MappingLink}" Stretch="Fill"
+                      Width="{Binding Bounds.Width, Source={StaticResource MappingLink}}"
+                      Height="{Binding Bounds.Height, Source={StaticResource MappingLink}}">
+                    <Path.LayoutTransform><RotateTransform x:Name="LinkRotation"/></Path.LayoutTransform>
+                    <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,.35">
+                        <GradientStop Color="#8D97B1" Offset="0"/><GradientStop Color="#6E7B9A" Offset="1"/>
+                    </LinearGradientBrush></Path.Fill>
+                </Path>
+            </Viewbox>
+            <Button Grid.Column="2" x:Name="Source" AutomationProperties.AutomationId="Source" Style="{DynamicResource Endpoint}" Padding="0" ToolTip="录制鼠标键">
+                <StackPanel x:Name="SourceGroup" Orientation="Vertical" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <Viewbox x:Name="MouseIcon" Width="25" Height="28" Stretch="Fill" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Canvas Width="28" Height="33.4">
+                            <Canvas.RenderTransform><TranslateTransform Y="-1.3"/></Canvas.RenderTransform>
+                            <Path Data="M14,1.9 C7.2,1.9 3,6.45 3,13.25 V22.1 C3,29.8 7,34.1 14,34.1 C21,34.1 25,29.8 25,22.1 V13.25 C25,6.45 20.8,1.9 14,1.9 Z"
+                                  Fill="#7F89A2"/>
+                            <Path Data="M14,3.35 C8.1,3.35 4.45,7.4 4.45,13.25 V22.1 C4.45,29.05 8.3,32.2 14,32.2 C19.7,32.2 23.55,29.05 23.55,22.1 V13.25 C23.55,7.4 19.9,3.35 14,3.35 Z" Fill="{StaticResource KeyFace}"/>
+                            <Path x:Name="LeftFace" Data="M13.4,2.9 C7.55,3.15 4.05,7 4.05,13.25 V15.4 C6.75,16.35 10.3,16.75 13.4,16.75 Z"/>
+                            <Path x:Name="RightFace" Data="M14.6,2.9 C20.45,3.15 23.95,7 23.95,13.25 V15.4 C21.25,16.35 17.7,16.75 14.6,16.75 Z"/>
+                            <Rectangle x:Name="WheelFace" Canvas.Left="12.25" Canvas.Top="5.75" Width="3.5" Height="7.25" RadiusX="1.75" RadiusY="1.75"/>
+                            <Path x:Name="SideFace" Stroke="#7777B7" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Canvas>
+                    </Viewbox>
+                    <Viewbox x:Name="SourceCaption" Height="16" Margin="0,3,0,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="GestureText" Style="{DynamicResource Caption}" TextWrapping="NoWrap" Foreground="#60687D" Margin="0,0,1,0"/>
+                            <TextBlock x:Name="SourceText" Style="{DynamicResource Caption}" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                    </Viewbox>
+                </StackPanel>
+            </Button>
+        </Grid>
+        <Button x:Name="NewMapping" AutomationProperties.AutomationId="NewMapping" AutomationProperties.Name="添加映射"
+            Padding="0" Style="{DynamicResource CardAction}" Visibility="Collapsed">
+            <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="3"/><RowDefinition Height="16"/></Grid.RowDefinitions>
+                <Grid Width="35" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Margin="1,1,8,8" CornerRadius="5" Background="#E9E9F5" BorderBrush="#A4AAC0" BorderThickness="1.2"/>
+                    <Border Margin="6,6,1,2" CornerRadius="5.5" Background="{StaticResource KeyFace}" BorderBrush="{StaticResource Ink}" BorderThickness="1.3">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Margin="5,0">
+                            <Border Width="11" Height="1.5" CornerRadius=".75" HorizontalAlignment="Left" Background="#888CB8"/>
+                            <Border Width="7" Height="1.5" CornerRadius=".75" HorizontalAlignment="Left" Background="#A9AEC3" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <TextBlock Grid.Row="2" Text="添加映射" Style="{DynamicResource Caption}"/>
+            </Grid>
+        </Button>
+        <Grid x:Name="EditLayer" Background="Transparent" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+            <Border x:Name="EditShade" CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource EditInk}" Opacity=".12" IsHitTestVisible="False"/>
+            <Border x:Name="EditFeedback" CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource EditInk}" Opacity="0" IsHitTestVisible="False">
+                <Border.Style><Style TargetType="Border"><Style.Triggers>
+                    <DataTrigger Binding="{Binding IsMouseOver, ElementName=EditLayer}" Value="True">
+                        <Setter Property="local:Motion.Level" Value=".06"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsPressed, ElementName=Remove}" Value="True">
+                        <Setter Property="local:Motion.Level" Value=".115"/>
+                    </DataTrigger>
+                </Style.Triggers></Style></Border.Style>
+            </Border>
+            <Border x:Name="ConfirmShade" CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource EditInk}" Opacity=".13"
+                    Visibility="Collapsed" IsHitTestVisible="False"/>
+            <Button x:Name="Remove" Style="{DynamicResource DeleteAction}" Width="52" Height="22"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" IsTabStop="False" AutomationProperties.Name="删除">
+                <Grid TextElement.FontSize="10.8" TextElement.FontWeight="Medium">
+                    <TextBlock x:Name="DeleteLabel" Text="删除" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="ConfirmLabel" Text="确认删除" HorizontalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+                </Grid>
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

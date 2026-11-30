@@ -1,33 +1,15 @@
 # HoldSpeak
 
-[简体中文](README.md) | English
+HoldSpeak is a compact Windows tray app that maps mouse gestures in editable fields to your dictation software’s keyboard shortcuts. The default gesture holds right Alt while you hold the left mouse button. [简体中文](README.md)
 
-## What it does
+![HoldSpeak mapping card](docs/images/compact.png)
 
-Holding the left mouse button to speak can be more convenient than repeatedly reaching for combinations such as Ctrl+Alt. HoldSpeak maps a left-button hold to the shortcut of your existing voice-input software: hold to speak and release to finish. You can configure shortcuts for different input methods or always use one fixed shortcut.
+## Getting started
 
-HoldSpeak sends the shortcut; your chosen voice software handles recording, recognition and text insertion. Configure HoldSpeak to match the shortcut and activation mode supported by that software.
+Download HoldSpeak.exe on a 64-bit Windows PC with the .NET 10 Desktop Runtime, then double-click the executable. [Download the Windows portable app](https://github.com/LUMIAO9527/HoldSpeak/releases/latest/download/HoldSpeak.exe)
 
-**Voice software examples:**
+- Scroll or drag through the cards. On the last card, record a mouse gesture and then the keyboard shortcut. A tap and a hold on the same physical button can have separate mappings.
+- Click a keycap or a mouse illustration to record that part again. To remove a mapping, open the three-dot menu, choose **编辑映射**, then click **删除** and **确认删除** on its card.
+- Open **版本更新** in the three-dot menu to check GitHub Releases. If a new version is available, choose **更新并重启** to install it and reopen HoldSpeak. Your mappings are stored in `data/settings.json` beside the executable. Keep that folder with the app when moving it to another directory.
 
-- **WeType (WeChat Input Method):** Ctrl+Win hold has been configured on Windows, and the user previously confirmed activation. Retesting the current version is still recommended.
-- **[Doubao Input Method](https://srf.doubao.com/pc)** and **[Typeless](https://www.typeless.com/)**: you can try matching their shortcut and activation mode in Voice Shortcuts. End-to-end compatibility has not yet been verified.
-
-The shortcut must use keys supported by HoldSpeak. Fn alone cannot currently be simulated; if your voice software uses Fn, first check whether it can be changed to another supported shortcut.
-## Install and use
-
-1. Download the Windows portable ZIP from [Releases](https://github.com/wantosure-cmd/HoldSpeak/releases), extract it and run `HoldSpeak.App.exe`.
-2. Under **Voice shortcuts**, select a fixed shortcut or follow the current input method. Set the shortcut to match your voice software and save.
-3. Click where you want to type, hold the left mouse button while speaking, and release to finish.
-4. To prevent accidental activation in a game, select it under **App rules** and add it to the blocklist. Entries can be removed directly from the list.
-5. Closing the window hides it in the system tray. Use the tray menu to quit; enable login startup in **General** if desired.
-
-**Interface languages:** Simplified Chinese, English, Japanese and Korean. Choose a language under **常规设置 → 界面语言** (General → Interface language). It is saved automatically. Quit from the tray menu and reopen HoldSpeak to apply. The interface language is independent of recognition; configure recognition languages in your voice software.
-
-The screenshots below use test settings. Input method and user-defined profile names may retain their original language.
-
-![General settings](docs/images/general-en.png)
-![Voice shortcuts](docs/images/shortcuts-en.png)
-![App blocklist](docs/images/blacklist-en.png)
-
-[Contributing](CONTRIBUTING.md) · [Compatibility and validation](docs/compatibility.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+HoldSpeak uses the input monitoring and editable-field detection from the upstream project. [Upstream HoldSpeak](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)

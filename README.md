@@ -1,33 +1,24 @@
-# 左键说 · HoldSpeak
+# HoldSpeak
 
-简体中文 | [English](README.en.md)
+![HoldSpeak 映射卡片](docs/images/compact.png)
 
-## 功能说明
+HoldSpeak 是一款 Windows 语音输入辅助工具。默认在输入框里长按鼠标左键触发键盘右 Alt，也可以录制输入法的其他语音快捷键。
 
-语音输入时，长按鼠标左键通常比反复寻找并按住 Ctrl、Alt 等组合快捷键更顺手。左键说把鼠标左键长按映射成已有语音输入软件的快捷键：按住说话，松开结束。你可以为不同输入法设置快捷键，也可以固定使用一套快捷键。
+## 使用
 
-左键说负责发送快捷键；录音、语音识别和文字回填由你选择的语音输入软件完成。请先确认原软件支持快捷键，并在左键说中设置一致的启动方式和按键。
+从 GitHub 下载 HoldSpeak.exe，放到常用的应用目录后双击打开。需要 Windows x64 和 .NET 10 桌面运行时。 [下载 Windows 便携版](https://github.com/LUMIAO9527/HoldSpeak/releases/latest/download/HoldSpeak.exe)
 
-**可搭配的语音软件：**
+- 在首页滚动或横向拖动中间的映射卡，最后一张是「添加映射」。点这张卡，在鼠标上做一次想绑定的操作，再按目标快捷键。同一颗键可以分别录一张点按卡和一张长按卡。
+- 点已有卡片上的鼠标或键盘可重录，打开右上角「···」，点「编辑映射」回到卡片，在卡片中央点「删除」，按钮变为「确认删除」，再点一次移除该映射。按 Esc 或翻页可撤回确认。右上角的勾可完成编辑。设置随相同的输入代码在鼠标间共用。可以录制常规鼠标键、设备上报的扩展按钮、媒体键以及驱动输出的功能键。
+- 卡片左边的键帽显示快捷键，右边显示绑定的鼠标手势。较长的组合键使用整行，鼠标手势显示在下方。
+- 在输入框中触发语音。若切换窗口后输入法仍在录音，再点一次原鼠标键，HoldSpeak 会定位开始录音的输入框，再发送结束快捷键。转写和文字提交由输入法完成。
 
-- **微信输入法**：Windows 下已配置 Ctrl + Win 长按，用户曾确认可调用；新版仍需按实际环境复测。
-- **[豆包输入法](https://srf.doubao.com/pc)**、**[Typeless](https://www.typeless.com/)**：可尝试在“语音快捷键”中设置与原软件一致的快捷键和启动方式，目前尚未完成实机验收。
+点击托盘图标，设置窗在图标旁展开，点击窗外收起。再次运行程序也可打开设置。在设置页可隐藏托盘图标，或开启登录后自动启动。
 
-快捷键需要是左键说支持的按键。当前不支持单独模拟 Fn；如果原软件使用 Fn，请先确认它能否改为支持的其他快捷键，再进行配置。
-## 安装与使用
+打开「··· → 版本更新」可检查 GitHub 正式版。发现新版后点「更新并重启」。映射保存在程序旁的 `data/settings.json`，更新后会继续使用。手动搬迁程序时，把 `data` 目录一并带走。
 
-1. 在 [发布页面](https://github.com/wantosure-cmd/HoldSpeak/releases) 下载 Windows 便携版，解压后运行 `HoldSpeak.App.exe`。
-2. 在“语音快捷键”选择固定使用一个快捷键，或跟随当前输入法；设置与原语音软件一致的快捷键并保存。
-3. 点击输入位置，按住鼠标左键说话，松开结束。
-4. 如游戏中误触发，可在“应用规则”选择游戏并加入黑名单；列表中的项目可以直接移除。
-5. 关闭窗口会隐藏到系统托盘；需要完全退出时，使用托盘菜单。开机自启动可在“常规设置”中开启。
+## 构建与验证
 
-**界面语言：**支持简体中文、English、日本語和한국어。在“常规设置 → 界面语言”中选择，自动保存；从托盘菜单完全退出软件，再打开即可生效。界面语言与语音识别语言独立，识别语言请在原语音输入软件中设置。
+便携版入口是 `src/HoldSpeak.Compact/HoldSpeak.Compact.csproj`。运行 `dotnet publish` 时指定 `-c Release -r win-x64 -p:PublishSingleFile=true -p:SelfContained=false -p:PublishSelfContained=false`。核心回归位于 `tests/HoldSpeak.Core.Tests`。Windows 测试入口 `tests/HoldSpeak.Windows.Tests` 支持 `--compact`、`--interactive-mouse` 和 `--updates`。
 
-下图为测试配置，显示的程序名和快捷键仅供演示。
-
-![常规设置](docs/images/general-zh.png)
-![语音快捷键](docs/images/shortcuts-zh.png)
-![应用黑名单](docs/images/blacklist-zh.png)
-
-[贡献指南](CONTRIBUTING.md) · [兼容性与验收](docs/compatibility.md) · [更新记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
+基于 [HoldSpeak v0.1.25](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25) 的 Windows 输入监听与输入框探测实现，采用 [MIT 许可](LICENSE)。

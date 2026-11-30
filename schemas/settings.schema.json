@@ -76,6 +76,20 @@
         "$ref": "#/$defs/inputMethodBinding"
       },
       "type": "array"
+    },
+    "showTrayIcon": {
+      "type": "boolean",
+      "default": true
+    },
+    "mouseBindings": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 17,
+      "items": {
+        "$ref": "#/$defs/mouseBinding"
+      }
     }
   },
   "$defs": {
@@ -166,7 +180,47 @@
           "f21",
           "f22",
           "f23",
-          "f24"
+          "f24",
+          "minus",
+          "equal",
+          "bracketLeft",
+          "bracketRight",
+          "backslash",
+          "semicolon",
+          "quote",
+          "backquote",
+          "comma",
+          "period",
+          "slash",
+          "insert",
+          "capsLock",
+          "numPad0",
+          "numPad1",
+          "numPad2",
+          "numPad3",
+          "numPad4",
+          "numPad5",
+          "numPad6",
+          "numPad7",
+          "numPad8",
+          "numPad9",
+          "multiply",
+          "add",
+          "subtract",
+          "decimal",
+          "divide",
+          "numLock",
+          "scrollLock",
+          "printScreen",
+          "pause",
+          "menu",
+          "volumeMute",
+          "volumeDown",
+          "volumeUp",
+          "mediaNext",
+          "mediaPrevious",
+          "mediaStop",
+          "mediaPlayPause"
         ]
       }
     },
@@ -414,6 +468,62 @@
         "inputMethodId": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "mouseBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "button"
+      ],
+      "properties": {
+        "button": {
+          "enum": [
+            "left",
+            "right",
+            "middle",
+            "back",
+            "forward",
+            "f13",
+            "f14",
+            "f15",
+            "f16",
+            "f17",
+            "f18",
+            "f19",
+            "f20",
+            "f21",
+            "f22",
+            "f23",
+            "f24",
+            "extra"
+          ]
+        },
+        "trigger": {
+          "enum": ["follow", "tap", "hold"],
+          "default": "follow"
+        },
+        "sourceCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "editableOnly": {
+          "type": "boolean",
+          "default": true
+        },
+        "application": {
+          "type": "string"
+        },
+        "keys": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/windowsKeys"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }
