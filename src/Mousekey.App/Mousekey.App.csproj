@@ -6,12 +6,13 @@
     <MousekeyPlatform Condition="'$(MousekeyPlatform)' == ''">Mac</MousekeyPlatform>
     <TargetFramework Condition="'$(MousekeyPlatform)' == 'Windows'">net10.0-windows</TargetFramework>
     <ApplicationManifest Condition="'$(MousekeyPlatform)' == 'Windows'">app.manifest</ApplicationManifest>
-    <ApplicationIcon Condition="'$(MousekeyPlatform)' == 'Windows' And Exists('../../branding/mousekey-classic.ico')">../../branding/mousekey-classic.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(MousekeyPlatform)' == 'Windows'">../../branding/mousekey.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Translations.json" />
+    <EmbeddedResource Include="../../branding/mousekey.png" LogicalName="Mousekey.Brand.png" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
     <ProjectReference Include="../Mousekey.Core/Mousekey.Core.csproj" />

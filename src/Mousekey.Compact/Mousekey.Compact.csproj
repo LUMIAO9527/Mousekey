@@ -19,5 +19,6 @@
     <ProjectReference Include="../Mousekey.Windows/Mousekey.Windows.csproj" />
     <EmbeddedResource Include="../../LICENSE" LogicalName="Mousekey.LICENSE" />
     <Resource Include="../../branding/mousekey.ico" Link="mousekey.ico" />
+    <Resource Include="../../branding/mousekey.png" Link="mousekey.png" />
   </ItemGroup>
 </Project>

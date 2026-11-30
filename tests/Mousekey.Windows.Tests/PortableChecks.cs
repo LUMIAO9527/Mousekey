@@ -5,6 +5,8 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Mousekey.Compact;
 using Mousekey.Core;
@@ -51,6 +53,26 @@ internal static class PortableChecks
         using var output=File.Create(path);png.Save(output);
     }
 
+    private static void CheckBrandIcon(MainWindow window)
+    {
+        var frames = ((BitmapFrame)window.Icon).Decoder!.Frames;
+        int[] traySizes = [16, 20, 24, 28, 32, 36, 40, 48];
+        Check(traySizes.All(size => frames.Any(f => f.PixelWidth == size && f.PixelHeight == size)),
+            "the Windows icon has native tray frames from 100% through 300% scaling");
+
+        var mark = (BitmapSource)window.BrandMark.Source;
+        var matching = frames.Single(f => f.PixelWidth == mark.PixelWidth && f.PixelHeight == mark.PixelHeight);
+        static byte[] Pixels(BitmapSource image)
+        {
+            var converted = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);
+            int stride = converted.PixelWidth * 4;
+            var pixels = new byte[stride * converted.PixelHeight];
+            converted.CopyPixels(pixels, stride, 0);
+            return pixels;
+        }
+        Check(Pixels(mark).SequenceEqual(Pixels(matching)), "the header and Windows icon use identical artwork");
+    }
+
     private sealed class TestLoginItem : ILoginItem
     {
         private bool enabled;
@@ -84,6 +106,7 @@ internal static class PortableChecks
                             $"{entry} opens at {box.Width:F0}x{box.Height:F0} pixels, {dpi.DpiScaleX:P0} scale");
                     }
                     CheckPopupSize("first settings launch");
+                    CheckBrandIcon(w);
                     Button Btn(string id) => (Button)(w.FindName(id) ?? w.CurrentCard.FindName(id));
                     string Label(string id) => ((TextBlock)w.CurrentCard.FindName(id)).Text;
                     string Legend() => w.CurrentCard.KeyLegend.Text + w.CurrentCard.KeyContinuation.Text;

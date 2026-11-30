@@ -18,7 +18,6 @@ if (File.Exists(configuration + ".bak")) File.Delete(configuration + ".bak");
 Environment.SetEnvironmentVariable("MOUSEKEY_CONFIG_DIR", Path.Combine(artifacts, "config"));
 L.SavePreference("zh-CN"); L.ReloadPreference();
 AppBuilder.Configure<DesktopApp>().UseHeadless(new() { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
-Brand.Export(Path.GetFullPath("branding"));
 ApplicationOption[] applicationOptions = [new("test.exe", "Test application"), new("TEST.exe", "Test duplicate instance"), new("chrome.exe", "Chrome")];
 bool listFailure = false;
 var window = CreateWindow(() => new LifecyclePlatform(), () => listFailure ? throw new IOException("fixture failure") : applicationOptions); window.Show(); Pump();

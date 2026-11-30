@@ -160,9 +160,8 @@
         <Grid x:Name="Header" Margin="14,6,10,0" VerticalAlignment="Top" Height="24" Background="Transparent">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="28"/></Grid.ColumnDefinitions>
             <StackPanel MouseLeftButtonDown="DragHeader" Orientation="Horizontal" Background="Transparent" VerticalAlignment="Stretch">
-                <Grid Width="16" Height="18" VerticalAlignment="Center" Margin="0,0,6,0">
-                    <Path Data="M2,8 V11 M6.3,4.5 V14.5 M10.6,2 V16 M14.8,6.7 V11.8" Stroke="#7779B7" StrokeThickness="2.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                </Grid>
+                <Image x:Name="BrandMark" Width="18" Height="18" Margin="0,0,4,0" VerticalAlignment="Center"
+                       Source="mousekey.png" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
                 <TextBlock x:Name="Brand" Text="Mousekey" FontFamily="Segoe UI" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
             <Button Grid.Column="1" x:Name="More" Click="MoreClick" AutomationProperties.AutomationId="More" Style="{DynamicResource IconButton}" AutomationProperties.Name="更多">

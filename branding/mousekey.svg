@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <title>Mousekey</title>
-  <defs><linearGradient id="tile" x2=".8" y2="1"><stop stop-color="#919BDA"/><stop offset="1" stop-color="#626FB6"/></linearGradient></defs>
-  <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#tile)"/>
-  <g fill="#FFFFFF">
-    <rect x="13" y="27" width="6" height="13" rx="3"/>
-    <rect x="24" y="18" width="6" height="29" rx="3"/>
-    <rect x="35" y="12" width="6" height="39" rx="3"/>
-    <rect x="46" y="23" width="6" height="18" rx="3"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 32 32" role="img" aria-labelledby="title">
+  <title id="title">Mousekey</title>
+  <path fill="#4F5970" d="M9.5 2.2h13c3.7 0 5.95 2.15 6.34 5.74l1.21 12.94
+    c.55 5.54-1.94 8.64-6.95 8.64H8.9c-5.01 0-7.5-3.1-6.95-8.64L3.16 7.94
+    C3.55 4.35 5.8 2.2 9.5 2.2Z"/>
+  <path fill="#F1F2F8" d="M9.75 4.3h12.5c2.59 0 4.13 1.5 4.45 4.05l.96 10
+    C28.02 21.94 26.32 24 22.86 24H9.14c-3.46 0-5.16-2.06-4.8-5.65l.96-10
+    C5.62 5.8 7.16 4.3 9.75 4.3Z"/>
+  <path fill="#64669A" d="M10.54 6.95c-.68-.33-1.32.14-1.2.9l1.78 11.02
+    c.11.66.84.91 1.34.47l2.4-2.22 2.35 3.73c.3.46.83.58 1.29.26l1.5-1.01
+    c.48-.32.55-.82.29-1.24l-2.31-3.47 3.33-.26c.67-.05.91-.83.33-1.22Z"/>
 </svg>

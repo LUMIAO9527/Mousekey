@@ -57,7 +57,7 @@ public sealed class DesktopApp : Application
             var show = new NativeMenuItem(L.T("打开Mousekey")); show.Click += (_, _) => { window.Show(); window.Activate(); }; menu.Add(show);
             var pause = new NativeMenuItem(L.T("启用／暂停")); pause.Click += async (_, _) => await window.ToggleAsync(); menu.Add(pause);
             var quit = new NativeMenuItem(L.T("退出")); quit.Click += async (_, _) => { await window.ShutdownAsync(); desktop.Shutdown(); }; menu.Add(quit);
-            tray = new TrayIcon { ToolTipText = L.T("Mousekey · 按住Mousekey话"), Menu = menu, Icon = Brand.Icon() };
+            tray = new TrayIcon { ToolTipText = Brand.Name, Menu = menu, Icon = Brand.Icon() };
             tray.Clicked += (_, _) => Dispatcher.UIThread.Post(() => { window.Show(); window.Activate(); });
             TrayIcon.SetIcons(this, new TrayIcons { tray });
             window.Closing += (_, e) => { if (!window.IsShuttingDown) { e.Cancel = true; window.Hide(); } };
