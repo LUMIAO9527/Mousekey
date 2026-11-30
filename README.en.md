@@ -1,15 +1,17 @@
-# HoldSpeak
+# Mousekey
 
-HoldSpeak is a compact Windows tray app that maps mouse gestures in editable fields to your dictation software’s keyboard shortcuts. The default gesture holds right Alt while you hold the left mouse button. [简体中文](README.md)
+Mousekey is a compact Windows tray app that maps mouse gestures in editable fields to your dictation software’s keyboard shortcuts. The default gesture holds right Alt while you hold the left mouse button. [简体中文](README.md)
 
-![HoldSpeak mapping card](docs/images/compact.png)
+![Mousekey mapping card](docs/images/compact.png)
 
 ## Getting started
 
-Download HoldSpeak.exe on a 64-bit Windows PC with the .NET 10 Desktop Runtime, then double-click the executable. [Download the Windows portable app](https://github.com/LUMIAO9527/HoldSpeak/releases/latest/download/HoldSpeak.exe)
+Download Mousekey.exe on a 64-bit Windows PC with the .NET 10 Desktop Runtime, then double-click the executable. [Download the Windows portable app](https://github.com/LUMIAO9527/Mousekey/releases/latest/download/Mousekey.exe)
+
+To migrate from HoldSpeak, close the old process, place Mousekey.exe beside the existing `data` folder, and launch it. You can also rename the HoldSpeak folder to Mousekey. Future releases are available in the app.
 
 - Scroll or drag through the cards. On the last card, record a mouse gesture and then the keyboard shortcut. A tap and a hold on the same physical button can have separate mappings.
 - Click a keycap or a mouse illustration to record that part again. To remove a mapping, open the three-dot menu, choose **编辑映射**, then click **删除** and **确认删除** on its card.
-- Open **版本更新** in the three-dot menu to check GitHub Releases. If a new version is available, choose **更新并重启** to install it and reopen HoldSpeak. Your mappings are stored in `data/settings.json` beside the executable. Keep that folder with the app when moving it to another directory.
+- Open **版本更新** in the three-dot menu to check GitHub Releases. If a new version is available, choose **更新并重启** to install it and reopen Mousekey. Your mappings are stored in `data/settings.json` beside the executable. Keep that folder with the app when moving it to another directory.
 
-HoldSpeak uses the input monitoring and editable-field detection from the upstream project. [Upstream HoldSpeak](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+Mousekey uses the input monitoring and editable-field detection from the upstream project. [Upstream HoldSpeak](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)

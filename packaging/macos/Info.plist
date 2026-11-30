@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>org.holdspeak.app</string>
-<key>CFBundleName</key><string>左键说</string>
-<key>CFBundleExecutable</key><string>HoldSpeak.App</string>
+<key>CFBundleIdentifier</key><string>org.mousekey.app</string>
+<key>CFBundleName</key><string>Mousekey</string>
+<key>CFBundleExecutable</key><string>Mousekey.App</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1.25</string>
 <key>CFBundleVersion</key><string>26</string>

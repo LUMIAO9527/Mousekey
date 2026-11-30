@@ -1,6 +1,6 @@
 # 来源与署名
 
-项目：左键说 / HoldSpeak
+Mousekey 的输入监听与输入框探测基于左键说（HoldSpeak）。 [上游 v0.1.25 源码](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25)
 
 版权声明：Copyright (c) 2026 HoldSpeak contributors
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Mousekey</title>
+  <defs><linearGradient id="tile" x2=".8" y2="1"><stop stop-color="#919BDA"/><stop offset="1" stop-color="#626FB6"/></linearGradient></defs>
+  <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#tile)"/>
+  <g fill="#FFFFFF">
+    <rect x="13" y="27" width="6" height="13" rx="3"/>
+    <rect x="24" y="18" width="6" height="29" rx="3"/>
+    <rect x="35" y="12" width="6" height="39" rx="3"/>
+    <rect x="46" y="23" width="6" height="18" rx="3"/>
+  </g>
+</svg>

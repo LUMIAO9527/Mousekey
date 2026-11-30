@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <SelfContained>false</SelfContained>
+    <PublishSelfContained>false</PublishSelfContained>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Mousekey</AssemblyName>
+    <RootNamespace>Mousekey.Compact</RootNamespace>
+    <Product>Mousekey</Product>
+    <Copyright>Copyright © 2026 HoldSpeak contributors. MIT License.</Copyright>
+    <ApplicationManifest>../Mousekey.App/app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../branding/mousekey.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mousekey.Windows.Tests" />
+    <ProjectReference Include="../Mousekey.Windows/Mousekey.Windows.csproj" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="Mousekey.LICENSE" />
+    <Resource Include="../../branding/mousekey.ico" Link="mousekey.ico" />
+  </ItemGroup>
+</Project>

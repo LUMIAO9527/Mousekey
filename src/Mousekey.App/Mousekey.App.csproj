@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <MousekeyPlatform Condition="'$(MousekeyPlatform)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">Windows</MousekeyPlatform>
+    <MousekeyPlatform Condition="'$(MousekeyPlatform)' == ''">Mac</MousekeyPlatform>
+    <TargetFramework Condition="'$(MousekeyPlatform)' == 'Windows'">net10.0-windows</TargetFramework>
+    <ApplicationManifest Condition="'$(MousekeyPlatform)' == 'Windows'">app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="'$(MousekeyPlatform)' == 'Windows' And Exists('../../branding/mousekey-classic.ico')">../../branding/mousekey-classic.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Translations.json" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+    <ProjectReference Include="../Mousekey.Core/Mousekey.Core.csproj" />
+    <ProjectReference Include="../Mousekey.Mac/Mousekey.Mac.csproj" />
+    <ProjectReference Condition="'$(MousekeyPlatform)' == 'Windows'" Include="../Mousekey.Windows/Mousekey.Windows.csproj" />
+  </ItemGroup>
+</Project>
