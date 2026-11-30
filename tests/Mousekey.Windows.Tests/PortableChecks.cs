@@ -56,9 +56,9 @@ internal static class PortableChecks
     private static void CheckBrandIcon(MainWindow window)
     {
         var frames = ((BitmapFrame)window.Icon).Decoder!.Frames;
-        int[] traySizes = [16, 20, 24, 28, 32, 36, 40, 48];
+        int[] traySizes = [16, 20, 24, 28, 32, 36, 40, 48, 64];
         Check(traySizes.All(size => frames.Any(f => f.PixelWidth == size && f.PixelHeight == size)),
-            "the Windows icon has native tray frames from 100% through 300% scaling");
+            "the Windows icon has native tray frames from 100% through 400% scaling");
 
         var mark = (BitmapSource)window.BrandMark.Source;
         var matching = frames.Single(f => f.PixelWidth == mark.PixelWidth && f.PixelHeight == mark.PixelHeight);
@@ -71,6 +71,18 @@ internal static class PortableChecks
             return pixels;
         }
         Check(Pixels(mark).SequenceEqual(Pixels(matching)), "the header and Windows icon use identical artwork");
+
+        static bool FillsTrayFrame(BitmapSource frame)
+        {
+            int size = frame.PixelWidth;
+            var pixels = Pixels(frame);
+            bool Visible(int x, int y) => pixels[(y * size + x) * 4 + 3] >= 128;
+            var span = Enumerable.Range(0, size);
+            return span.Any(i => Visible(i, 0)) && span.Any(i => Visible(i, size - 1))
+                && span.Any(i => Visible(0, i)) && span.Any(i => Visible(size - 1, i));
+        }
+        Check(traySizes.All(size => FillsTrayFrame(frames.Single(f => f.PixelWidth == size))),
+            "the keycap fills each tray frame in both dimensions");
     }
 
     private sealed class TestLoginItem : ILoginItem

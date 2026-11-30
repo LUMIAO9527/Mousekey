@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 32 32" role="img" aria-labelledby="title">
   <title id="title">Mousekey</title>
+  <view id="tray" viewBox="1.85 2.18 28.3 27.36" preserveAspectRatio="none"/>
   <path fill="#4F5970" d="M9.5 2.2h13c3.7 0 5.95 2.15 6.34 5.74l1.21 12.94
     c.55 5.54-1.94 8.64-6.95 8.64H8.9c-5.01 0-7.5-3.1-6.95-8.64L3.16 7.94
     C3.55 4.35 5.8 2.2 9.5 2.2Z"/>

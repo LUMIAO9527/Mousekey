@@ -12,7 +12,7 @@
 
 ## Logo
 
-面板、托盘和程序图标共用 `branding/mousekey.svg`。灰紫色指针（#64669A）印在浅色键面（#F1F2F8）上，深灰蓝色底边（#4F5970）勾出键帽的厚度。PNG 用于面板，ICO 为 Windows 提供 16 至 256 像素的图标。
+面板、托盘和程序图标共用 `branding/mousekey.svg`。灰紫色指针（#64669A）印在浅色键面（#F1F2F8）上，深灰蓝色底边（#4F5970）勾出键帽的厚度。SVG 的 `tray` 视图沿键帽外缘取景，供 16 至 64 像素的 Windows 图标使用。面板和较大图标使用完整画布。用 Pillow 和 PyMuPDF 运行 `python scripts/render-icons.py` 可生成 PNG 和 ICO。
 
 ## 目标中断
 
