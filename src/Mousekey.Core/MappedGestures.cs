@@ -2,6 +2,8 @@ namespace Mousekey.Core;
 
 internal sealed class MappedGestures(IDesktopPlatform platform, Settings initial)
 {
+    // Let a native left-button drag take precedence while the editor gets focus.
+    private const int LeftDragGraceMs = 75;
     private sealed class Stroke(long id, MouseBinding binding, PointerEvent start, long voiceId)
     {
         internal readonly long Id = id, VoiceId = voiceId;
@@ -55,13 +57,15 @@ internal sealed class MappedGestures(IDesktopPlatform platform, Settings initial
                 }
                 return;
             case PointerKind.Move:
+                if (held is { Binding: { Button: MouseKey.Left, Trigger: MouseTrigger.Follow } } active && Moved(active.Start, e))
+                    ReleaseKeys();
                 foreach (var item in pending.Where(s => !s.Released && Moved(s.Start, e)).ToArray()) Reject(item);
                 return;
             case PointerKind.Up:
                 if (held?.Start.Stroke == e.Stroke && held.Binding.Source == e.Source) ReleaseKeys();
                 var up = pending.Find(s => s.Start.Stroke == e.Stroke && s.Binding.Source == e.Source);
                 if (up == null) return;
-                up.Released = true; up.Duration = e.TimeMs - up.Start.TimeMs;
+                up.Released = true; up.Duration = e.TimeMs - up.Start.TimeMs; up.RetryAfter = 0;
                 if (Moved(up.Start, e) || !Choose(up, up.Duration >= settings.HoldMs) || up.Binding.Trigger == MouseTrigger.Hold)
                     Reject(up);
                 else Request(up, e.TimeMs);
@@ -74,7 +78,7 @@ internal sealed class MappedGestures(IDesktopPlatform platform, Settings initial
                 { platform.ResolveStroke(e, false); return; }
                 var stroke = new Stroke(++nextId, binding, e, voice?.Rule.Source == e.Source ? voice.Id : 0);
                 pending.Add(stroke);
-                if (binding.Trigger == MouseTrigger.Follow && e.Button != MouseKey.Left)
+                if (binding.Trigger == MouseTrigger.Follow)
                 { Request(stroke, e.TimeMs); Drain(e.TimeMs); }
                 return;
         }
@@ -129,6 +133,8 @@ internal sealed class MappedGestures(IDesktopPlatform platform, Settings initial
             }
             if (s.Probing && now - s.ProbeTime > settings.ProbeTimeoutMs)
                 CompleteProbe(s.ProbeId, new(Editability.Unknown, "", 0, "", "probe_timeout"), now);
+            else if (s.Binding.Trigger == MouseTrigger.Follow && s.RetryAfter != 0 && !s.Released)
+                Request(s, now);
             else if (!s.Released && now - s.Start.TimeMs >= settings.HoldMs && platform.IsStrokeDown(s.Start))
             {
                 if (Choose(s, true)) Request(s, now);
@@ -144,7 +150,8 @@ internal sealed class MappedGestures(IDesktopPlatform platform, Settings initial
         if (s == null) return;
         s.Probing = false;
         // An editor activated by this mouse-down can briefly expose its previous focus.
-        if (target.Editability == Editability.Unknown && s.Binding.Trigger == MouseTrigger.Hold && !s.Released &&
+        if (target.Editability == Editability.Unknown && (s.Binding.Trigger == MouseTrigger.Hold ||
+            s.Binding is { Trigger: MouseTrigger.Follow, Button: MouseKey.Left }) && !s.Released &&
             s.RetryAfter == 0 && s.Start.WindowAtPoint == platform.ForegroundWindowId && platform.IsStrokeDown(s.Start))
         {
             s.RetryAfter = now + 80;
@@ -183,6 +190,8 @@ internal sealed class MappedGestures(IDesktopPlatform platform, Settings initial
         while (pending.Count != 0 && pending[0].Ready)
         {
             var s = pending[0];
+            if (!s.Released && s.Binding is { Trigger: MouseTrigger.Follow, Button: MouseKey.Left } &&
+                now - s.Start.TimeMs < LeftDragGraceMs) return;
             var window = platform.ForegroundWindowId;
             if (s.Start.WindowAtPoint != 0 && s.Start.WindowAtPoint != window &&
                 (!s.Outside || s.VoiceId == 0 || s.Start.ForegroundAtDown != window))

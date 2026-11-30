@@ -61,8 +61,12 @@ internal static class MappingChecks
             Require(f.Device.Sent!.WindowsKeys.SequenceEqual(new[]{Key.RAlt}));
         }),
         ("左键保留拖动窗口，识别后保持至松开", () => {
-            var f = new Fixture(); f.Down(); f.Tick(499); Require(f.Probes.Count == 0);
-            f.Tick(1); f.Probe(); f.Check(1,0); f.Up(); f.Check(1,1);
+            var f = new Fixture(); f.Down(); Require(f.Probes.Count == 1);
+            f.Probe(); f.Tick(100); f.Check(1,0); f.Tick(600); f.Check(1,0); f.Up(); f.Check(1,1);
+        }),
+        ("开始拖动即释放左键映射，不会在松手时补发", () => {
+            var f=new Fixture(); f.Down(); f.Probe(); f.Tick(90); f.Check(1,0);
+            f.Move(20); f.Check(1,1); f.Up(); f.Check(1,1);
         }),
         ("鼠标双击与快速三击按输入顺序发出", () => {
             var f = new Fixture(); f.Down(); f.Up(); f.Down(multi:true); f.Up(); f.Down(multi:true); f.Up();
@@ -170,8 +174,8 @@ internal static class MappingChecks
             f.Down(); f.Move(80); f.Up(); f.Check(1,1); f.Elsewhere(MouseKey.Middle); f.Check(2,2);
         }),
         ("停止、配置更换和丢失松开均清理占用的快捷键", () => {
-            var f=new Fixture(); f.Down(); f.Tick(500); f.Probe(); f.Device.Left=false; f.Tick(30); f.Check(1,1);
-            f.Down(); f.Tick(500); f.Probe(); f.Engine.Configure(Settings.WindowsDefaults()); f.Check(2,2);
+            var f=new Fixture(); f.Down(); f.Probe(); f.Tick(100); f.Device.Left=false; f.Tick(30); f.Check(1,1);
+            f.Down(); f.Probe(); f.Tick(100); f.Engine.Configure(Settings.WindowsDefaults()); f.Check(2,2);
             f.Down(); f.Up(); f.Engine.Stop(); f.Probe(); f.Check(2,2);
         }),
         ("侧键可在指针移到另一窗口时结束原录音", () => {

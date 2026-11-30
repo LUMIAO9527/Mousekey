@@ -13,7 +13,7 @@ namespace Mousekey.Compact;
 
 public partial class MappingCard : UserControl
 {
-    internal static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(139,145,199));
+    internal static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(121,128,190));
     private static readonly Brush Listening = new SolidColorBrush(Color.FromArgb(42,155,160,225));
     private static readonly Dictionary<int,K> WindowsKeys = KeyCatalog.ForPlatform(false).ToDictionary(
         key => { KeyCatalog.TryWindows(key,out var vk,out _); return (int)vk; });
@@ -24,6 +24,9 @@ public partial class MappingCard : UserControl
     private int confirmTurn;
     private bool confirming;
     private string? drawnKeys;
+    private readonly PageReveal draftReveal = new();
+    private bool? showingAdd;
+    internal Point? DraftOrigin { get; set; }
 
     public MappingCard()
     {
@@ -49,7 +52,14 @@ public partial class MappingCard : UserControl
         AutomationProperties.SetAutomationId(Remove,edit && selected ? "RemoveMapping" : "");
         Motion.FadeTo(EditLayer, edit ? 1 : 0, 155);
         Motion.FadeTo(Direction, edit ? .09 : 1, 145);
-        if (NewMapping.Visibility != Visibility.Visible) Motion.FadeTo(Diagram, edit ? .28 : 1, 145);
+        if (showingAdd==false) Motion.FadeTo(Diagram, edit ? .28 : 1, 145);
+    }
+
+    internal void FinishEditFeedback()
+    {
+        Motion.FadeTo(EditLayer,0,0);
+        Motion.FadeTo(Diagram,1,0);
+        Motion.FadeTo(Direction,1,0);
     }
 
     internal void SetConfirmation(bool active, bool animate, Point? origin = null)
@@ -89,57 +99,71 @@ public partial class MappingCard : UserControl
 
     internal void ShowAdd(bool active)
     {
-        Diagram.Visibility = Visibility.Collapsed;
-        NewMapping.Visibility = Visibility.Visible;
+        ShowFace(true);
         NewMapping.IsTabStop = active;
     }
 
-    internal void ShowMapping(MouseSource? source, MouseTrigger trigger, K[] keys, bool listenMouse, bool listenKeys, bool active)
+    private void ShowFace(bool add)
     {
-        NewMapping.Visibility = Visibility.Collapsed;
+        if (showingAdd==add) return;
+        bool animate = showingAdd.HasValue && DraftOrigin.HasValue;
+        showingAdd=add;
+        draftReveal.Show(this,DiagramPage,NewMapping,add,animate,add ? null : DraftOrigin,
+            () => { if (add) DraftOrigin=null; });
+    }
+
+    internal void ShowMapping(MouseSource? source, K[] keys, bool listenMouse, bool listenKeys, bool active)
+    {
+        ShowFace(false);
+        if (!listenMouse && !listenKeys) DraftOrigin=null;
         Source.IsTabStop = Shortcut.IsTabStop = active;
 
         string name = listenMouse ? "按鼠标键" : source.HasValue ? SourceName(source.Value) : "鼠标";
-        string gesture = listenMouse ? "" : trigger switch { MouseTrigger.Hold => "长按", MouseTrigger.Tap => "点按", _ => "" };
         SourceText.Text = name;
-        GestureText.Text = gesture;
-        GestureText.Visibility = gesture.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        string sourceDescription = gesture + name;
         Source.ToolTip = source is { Button: MouseKey.Extra } extra && !listenMouse
-            ? sourceDescription + Environment.NewLine + extra.Code : sourceDescription;
-        AutomationProperties.SetName(Source, listenMouse ? "按鼠标键" : "录制鼠标键 " + sourceDescription);
+            ? name + Environment.NewLine + extra.Code : name;
+        AutomationProperties.SetName(Source, listenMouse ? "按鼠标键" : "录制鼠标键 " + name);
         var button = listenMouse ? null : source?.Button;
+        bool side = button is MouseKey.Back or MouseKey.Forward;
+        bool caption = button is not (MouseKey.Left or MouseKey.Right or MouseKey.Middle or MouseKey.Back or MouseKey.Forward);
+        SourceCaption.Visibility = caption ? Visibility.Visible : Visibility.Collapsed;
+        TopView.Visibility = side ? Visibility.Collapsed : Visibility.Visible;
+        SideView.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         LeftFace.Fill = button == MouseKey.Left ? Accent : MousePanel;
         RightFace.Fill = button == MouseKey.Right ? Accent : MousePanel;
         WheelFace.Fill = button == MouseKey.Middle ? Accent : WheelInk;
-        SideFace.Data = button switch {
-            MouseKey.Back => Geometry.Parse("M2,20 V24"), MouseKey.Forward => Geometry.Parse("M2,12 V16"), _ => null
-        };
+        bool wheel = button == MouseKey.Middle;
+        WheelFace.Width = wheel ? 6.4 : 3.5;
+        WheelFace.Height = wheel ? 10.4 : 7.25;
+        WheelFace.RadiusX = WheelFace.RadiusY = WheelFace.Width / 2;
+        Canvas.SetLeft(WheelFace,14 - WheelFace.Width / 2);
+        SideBack.Fill = button == MouseKey.Back ? Accent : MousePanel;
+        SideForward.Fill = button == MouseKey.Forward ? Accent : MousePanel;
 
         var labels = keys.Select(KeyLabel).ToArray();
         string full = string.Join(" + ", labels.Select(label => label.Name));
-        AutomationProperties.SetHelpText(Remove,full + " 绑定到 " + sourceDescription);
-        ShortcutText.Text = listenKeys ? "按快捷键" : full.Length > 0 ? full : "快捷键";
+        AutomationProperties.SetHelpText(Remove,full + " 绑定到 " + name);
         Shortcut.ToolTip = full.Length == 0 ? "录制快捷键" : full;
         AutomationProperties.SetName(Shortcut, listenKeys ? "按快捷键" : ("录制快捷键 " + full).TrimEnd());
-        DrawKeys(listenKeys ? [] : keys);
+        DrawKeys(listenKeys ? [] : keys, listenKeys);
+        bool dense = !listenKeys && keys.Length > 2;
+        MouseIcon.Width = dense ? (side ? 27 : 19) : (side ? 38 : 31);
+        MouseIcon.Height = dense ? 18 : caption ? 25 : 33;
         Source.Background = listenMouse ? Listening : Brushes.Transparent;
         Shortcut.Background = listenKeys ? Listening : Brushes.Transparent;
     }
 
-    private void DrawKeys(K[] keys)
+    private void DrawKeys(K[] keys, bool listening)
     {
-        string signature = string.Join(",",keys);
+        string signature = listening ? "record" : string.Join(",",keys);
         if (drawnKeys == signature) return;
         drawnKeys = signature;
         bool dense = keys.Length > 2;
         SetDiagramLayout(dense);
         string[] faces = keys.Select(k => KeyLabel(k).Face).ToArray();
         bool sided(K k) => k is K.LAlt or K.RAlt or K.LCtrl or K.RCtrl or K.LShift or K.RShift or K.LWin or K.RWin;
-        if (keys.Length == 2 && keys.Count(sided) == 1)
-            for (int i=0;i<2;i++) if (sided(keys[i])) faces[i] = faces[i][1..];
         if (keys.Length == 1 && sided(keys[0])) faces[0] = KeyLabel(keys[0]).Name;
-        string legend = faces.Length == 0 ? "···" : string.Join("+",faces);
+        string legend = faces.Length == 0 ? (listening ? "按快捷键" : "···") : string.Join("+",faces);
         KeyLegend.Text = legend;
         KeyLegend.FontSize = dense ? 10.5 : 11;
         KeyLegend.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
@@ -152,8 +176,8 @@ public partial class MappingCard : UserControl
         }
         else KeyContinuation.Text = "";
         KeyContinuation.Visibility = wrap ? Visibility.Visible : Visibility.Collapsed;
-        KeyGraphic.Width = dense ? 126 : keys.Length >= 2 ? 44 : 36;
-        KeyGraphic.Height = wrap ? 34 : dense ? 25 : 27;
+        KeyGraphic.Width = dense ? 126 : Math.Clamp(KeyLegend.DesiredSize.Width + 10, 39, 53);
+        KeyGraphic.Height = wrap ? 32 : dense ? 25 : 29;
     }
 
     private void SetDiagramLayout(bool dense)
@@ -165,24 +189,18 @@ public partial class MappingCard : UserControl
         var radius = new CornerRadius(Surface.CornerRadius.TopLeft - inset);
         Motion.SetRadius(Shortcut,radius);
         Motion.SetRadius(Source,radius);
-        Source.Padding = Shortcut.Padding = dense ? new Thickness(4,0,4,0) : new Thickness(6,7.5,6,6);
+        Source.Padding = Shortcut.Padding = dense ? new Thickness(4,0,4,0) : new Thickness(5,0,5,0);
         Grid.SetRow(Source, dense ? 2 : 0);
         Grid.SetColumn(Source, dense ? 0 : 2);
         Grid.SetColumnSpan(Source, dense ? 3 : 1);
         SourceGroup.Orientation = dense ? Orientation.Horizontal : Orientation.Vertical;
-        MouseIcon.Width = dense ? 13 : 25;
-        MouseIcon.Height = dense ? 16 : 28;
-        SourceCaption.Margin = dense ? new Thickness(4,0,0,0) : new Thickness(0,3,0,0);
+        SourceCaption.Margin = dense ? new Thickness(4,0,0,0) : new Thickness(0,2,0,0);
         Grid.SetRow(Direction, dense ? 1 : 0);
         Direction.Margin = dense ? new Thickness(0,3,0,3) : new Thickness(4,0,4,0);
         Direction.Width = dense ? double.NaN : 19;
         Direction.Height = dense ? 12 : double.NaN;
         LinkRotation.Angle = dense ? 90 : 0;
         Grid.SetColumnSpan(Shortcut, dense ? 3 : 1);
-        GraphicRow.Height = dense ? GridLength.Auto : new GridLength(28);
-        CaptionGap.Height = new GridLength(dense ? 0 : 3);
-        CaptionRow.Height = new GridLength(dense ? 0 : 16);
-        KeyCaption.Visibility = dense ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal static string SourceName(MouseSource source)
@@ -203,7 +221,7 @@ public partial class MappingCard : UserControl
             };
             if (key != 0) return VirtualName(key);
         }
-        return "扩展键 0x" + fields[2].TrimStart('0');
+        return fields[1] + "·" + fields[2];
     }
 
     private static string VirtualName(int vk) => vk switch {

@@ -24,12 +24,12 @@
                 <GradientStop Color="#468F99B2" Offset="1"/>
             </LinearGradientBrush></Border.BorderBrush>
         </Border>
-        <Grid x:Name="Diagram" VerticalAlignment="Center" UseLayoutRounding="False">
+        <Grid x:Name="DiagramPage">
+          <Grid x:Name="Diagram" VerticalAlignment="Center" UseLayoutRounding="False">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Button x:Name="Shortcut" AutomationProperties.AutomationId="Shortcut" Style="{DynamicResource Endpoint}" Padding="0" ToolTip="录制快捷键">
-                <Grid x:Name="ShortcutGroup">
-                    <Grid.RowDefinitions><RowDefinition x:Name="GraphicRow" Height="28"/><RowDefinition x:Name="CaptionGap" Height="3"/><RowDefinition x:Name="CaptionRow" Height="16"/></Grid.RowDefinitions>
+                <Grid x:Name="ShortcutGroup" VerticalAlignment="Center">
                     <Viewbox x:Name="KeyFit" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Grid x:Name="KeyGraphic" Width="51" Height="27">
                             <Border CornerRadius="6.8" Background="#818BA5"/>
@@ -42,9 +42,6 @@
                                 </Viewbox>
                             </Border>
                         </Grid>
-                    </Viewbox>
-                    <Viewbox x:Name="KeyCaption" Grid.Row="2" StretchDirection="DownOnly" HorizontalAlignment="Center">
-                        <TextBlock x:Name="ShortcutText" Style="{DynamicResource Caption}" TextWrapping="NoWrap"/>
                     </Viewbox>
                 </Grid>
             </Button>
@@ -61,8 +58,9 @@
             </Viewbox>
             <Button Grid.Column="2" x:Name="Source" AutomationProperties.AutomationId="Source" Style="{DynamicResource Endpoint}" Padding="0" ToolTip="录制鼠标键">
                 <StackPanel x:Name="SourceGroup" Orientation="Vertical" VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <Viewbox x:Name="MouseIcon" Width="25" Height="28" Stretch="Fill" VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <Canvas Width="28" Height="33.4">
+                    <Viewbox x:Name="MouseIcon" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center">
+                      <Grid>
+                        <Canvas x:Name="TopView" Width="28" Height="33.4">
                             <Canvas.RenderTransform><TranslateTransform Y="-1.3"/></Canvas.RenderTransform>
                             <Path Data="M14,1.9 C7.2,1.9 3,6.45 3,13.25 V22.1 C3,29.8 7,34.1 14,34.1 C21,34.1 25,29.8 25,22.1 V13.25 C25,6.45 20.8,1.9 14,1.9 Z"
                                   Fill="#7F89A2"/>
@@ -70,17 +68,26 @@
                             <Path x:Name="LeftFace" Data="M13.4,2.9 C7.55,3.15 4.05,7 4.05,13.25 V15.4 C6.75,16.35 10.3,16.75 13.4,16.75 Z"/>
                             <Path x:Name="RightFace" Data="M14.6,2.9 C20.45,3.15 23.95,7 23.95,13.25 V15.4 C21.25,16.35 17.7,16.75 14.6,16.75 Z"/>
                             <Rectangle x:Name="WheelFace" Canvas.Left="12.25" Canvas.Top="5.75" Width="3.5" Height="7.25" RadiusX="1.75" RadiusY="1.75"/>
-                            <Path x:Name="SideFace" Stroke="#7777B7" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                         </Canvas>
+                        <Canvas x:Name="SideView" Width="39" Height="27" Visibility="Collapsed">
+                            <Path Data="M1.4,19.4 C2,14.4 6.6,11 11.8,6.9 C15.7,3.8 20.1,2 24.1,2
+                                        C31.8,2 36.9,8.2 37.8,17.6 C38.5,23 34.7,25 29.4,25 H8.1 C3.5,25 1.1,23.3 1.4,19.4Z"
+                                  Fill="{StaticResource KeyFace}" Stroke="#7F89A2" StrokeThickness="1.5"/>
+                            <Path Data="M3.4,18.5 C9.2,16.7 13.7,12.1 20.2,10.9 C26,9.8 32.6,12.2 36.3,16.1"
+                                  Stroke="#B6BDD0" StrokeThickness="1.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <Path x:Name="SideForward" Data="M8,17.5 Q7.5,16.5 8.5,15.9 L13,13.6 Q14.1,13 14.7,14.1 L15.2,15
+                                       Q15.6,16 14.7,16.5 L10,18.9 Q9,19.5 8.4,18.4Z"/>
+                            <Path x:Name="SideBack" Data="M16.6,13.7 Q16.2,12.7 17.3,12.4 L22.1,11.3 Q23.2,11.1 23.5,12.2 L23.7,13.3
+                                       Q23.9,14.4 22.8,14.6 L18.1,15.7 Q17,15.9 16.8,14.9Z"/>
+                        </Canvas>
+                      </Grid>
                     </Viewbox>
-                    <Viewbox x:Name="SourceCaption" Height="16" Margin="0,3,0,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="GestureText" Style="{DynamicResource Caption}" TextWrapping="NoWrap" Foreground="#60687D" Margin="0,0,1,0"/>
-                            <TextBlock x:Name="SourceText" Style="{DynamicResource Caption}" TextWrapping="NoWrap"/>
-                        </StackPanel>
+                    <Viewbox x:Name="SourceCaption" Height="14" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock x:Name="SourceText" Style="{DynamicResource Caption}" TextWrapping="NoWrap"/>
                     </Viewbox>
                 </StackPanel>
             </Button>
+          </Grid>
         </Grid>
         <Button x:Name="NewMapping" AutomationProperties.AutomationId="NewMapping" AutomationProperties.Name="添加映射"
             Padding="0" Style="{DynamicResource CardAction}" Visibility="Collapsed">

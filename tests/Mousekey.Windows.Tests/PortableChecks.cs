@@ -104,6 +104,20 @@ internal static class PortableChecks
                 string dir=Path.Combine(Environment.GetEnvironmentVariable("MOUSEKEY_TEST_ARTIFACTS")!, "portable-checks");
                 Directory.CreateDirectory(dir);var path=Path.Combine(dir,"settings.json");
                 ConfigurationStore.Save(path,Settings.WindowsDefaults());
+                var legacy=Path.Combine(dir,"old","settings.json");
+                ConfigurationStore.Save(legacy,Settings.WindowsDefaults() with { MouseBindings=[
+                    new(MouseKey.Left,Keys:[K.RAlt],Trigger:MouseTrigger.Hold),new(MouseKey.Left,Keys:[K.Z],Trigger:MouseTrigger.Tap),
+                    new(MouseKey.Middle,Keys:[K.Z],Trigger:MouseTrigger.Tap)]});
+                var oldBytes=File.ReadAllBytes(legacy);
+                using(var migrated=new Runtime(legacy,app.Dispatcher))
+                {
+                    var rules=migrated.Prefs.MouseBindings!;
+                    Check(rules.Length==2 && rules.All(b=>b.Trigger==MouseTrigger.Follow) && rules[0].Keys!.SequenceEqual(new[]{K.RAlt})
+                        && rules[1].Button==MouseKey.Middle && File.ReadAllBytes(legacy).SequenceEqual(oldBytes),"legacy mappings keep button order and open without rewriting the profile");
+                    migrated.Save(migrated.Prefs);
+                    Check(File.ReadAllBytes(Path.Combine(migrated.ConfigDirectory,"settings.before-button-mapping.json")).SequenceEqual(oldBytes),
+                        "a saved legacy split retains a restorable copy of both original targets");
+                }
                 var login=new TestLoginItem();
                 using(var runtime=new Runtime(path,app.Dispatcher,login))
                 {
@@ -124,7 +138,8 @@ internal static class PortableChecks
                     string Legend() => w.CurrentCard.KeyLegend.Text + w.CurrentCard.KeyContinuation.Text;
                     void Click(string id) => Btn(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Check(w.Width==168 && w.Height==120 && w.Title=="Mousekey" && !w.ShowInTaskbar,"compact landscape glass settings window");
-                    Check(Label("ShortcutText")=="右 Alt" && Legend()=="右 Alt","one sided modifier has its own named keycap");
+                    Check(Legend()=="右 Alt" && !w.CurrentCard.SourceCaption.IsVisible && w.CurrentCard.LeftFace.Fill==MappingCard.Accent,
+                        "the default mapping shows a single named keycap and highlights the left mouse button");
                     Check(MappingCard.SourceName(new(MouseKey.Extra,"key:AC"))=="首页" &&
                         MappingCard.SourceName(new(MouseKey.Extra,"hid:000C:0223"))=="首页" &&
                         MappingCard.SourceName(new(MouseKey.Extra,"btn:7"))=="扩展键 7" &&
@@ -292,8 +307,8 @@ internal static class PortableChecks
                     var block=Rect.Union(keyGroup,mouseGroup);
                     double connectorY=connector.Top+connector.Height/2;
                     double blockY=block.Top+block.Height/2;
-                    Check(Math.Abs(connectorY-blockY)<1.1 && connectorY>Bounds(first.MouseIcon).Top+first.MouseIcon.ActualHeight/2+6,
-                        $"keyboard and mouse flank the connector at the centre of both icons and captions ({connectorY:F1}/{blockY:F1} DIP)");
+                    Check(Math.Abs(connectorY-blockY)<1.1 && Math.Abs(connectorY-(Bounds(first.MouseIcon).Top+first.MouseIcon.ActualHeight/2))<1.1,
+                        $"the connector and both illustrations share a centreline ({connectorY:F1}/{blockY:F1} DIP)");
                     CheckLinkSpacing(first);
                     Check(first.Connector.Fill is System.Windows.Media.LinearGradientBrush && first.Connector.Stroke==null &&
                         first.Connector.Data.GetArea()>46,"the binding symbol is a filled directional icon");
@@ -346,27 +361,60 @@ internal static class PortableChecks
                         brandOrigin==w.Brand.TranslatePoint(new Point(),w),"shared frame and brand stay fixed between pages");
                     Snapshot("Mousekey-settings");
                     Click("OpenUpdates");
+                    if (SystemParameters.ClientAreaAnimation)
+                    {
+                        var origin=w.OpenUpdates.TranslatePoint(new Point(w.OpenUpdates.ActualWidth/2,w.OpenUpdates.ActualHeight/2),w.PageHost);
+                        await Task.Delay(110);
+                        var reveal=(RadialGradientBrush)w.UpdateBody.OpacityMask;
+                        Check((origin-reveal.Center).Length<1 && reveal.RadiusX>1 && !w.UpdateBody.Clip.FillContains(new Point(8,8)),
+                            "the update page expands from its own action across the full shell");
+                        Snapshot("Mousekey-updates-opening");
+                    }
                     await Until(()=>w.UpdateAction.IsEnabled && w.UpdateStatus.Text=="已是最新版");
-                    await Task.Delay(170);
+                    await Until(()=>w.UpdateBody.OpacityMask==null);
                     Check(w.CurrentVersion.Text=="v"+GitHubUpdates.Current.ToString(3) && w.UpdateBody.IsVisible &&
                         !w.SettingsBody.IsHitTestVisible && brandOrigin==w.Brand.TranslatePoint(new Point(),w),
                         "the compact update page shows the installed version and result under the same header");
                     Snapshot("Mousekey-updates");
-                    Key(System.Windows.Input.Key.Escape);await Task.Delay(180);
+                    Click("UpdateAction");
+                    if (SystemParameters.ClientAreaAnimation)
+                    {
+                        var origin=w.UpdateAction.TranslatePoint(new Point(w.UpdateAction.ActualWidth/2,w.UpdateAction.ActualHeight/2),w.PageHost);
+                        await Task.Delay(105);
+                        var wave=(RadialGradientBrush)w.UpdateFeedback.OpacityMask;
+                        Check((wave.Center-origin).Length<1 && wave.RadiusX>1 && w.UpdateFeedback.Opacity>.1,
+                            "checking again gives immediate radial feedback from the action");
+                    }
+                    Key(System.Windows.Input.Key.Escape);
+                    await Until(()=>!w.UpdateBody.IsVisible);
                     Check(w.SettingsOpen && w.SettingsBody.IsHitTestVisible && !w.UpdateBody.IsVisible,"Back from updates returns to the settings rows");
                     Toggle("LoginStart",true); Check(login.IsEnabled(),"login switch enables the selected startup provider");
                     Toggle("LoginStart",false); Check(!login.IsEnabled(),"login switch disables the same provider");
                     Key(System.Windows.Input.Key.Escape); await Task.Delay(410);
                     Check(!w.SettingsOpen && w.IsVisible && !((Grid)w.FindName("SettingsLayer")).IsVisible,"Escape returns to the same card");
                     Click("Shortcut");Chord();
-                    Check(Legend()=="Alt+Z" && Label("ShortcutText")=="左 Alt + Z","one keycap shows the complete chord and its caption retains the side");
+                    Check(Legend()=="左Alt+Z" && w.CurrentCard.Shortcut.ToolTip!.ToString()=="左 Alt + Z","one keycap shows the full sided chord");
                     w.UpdateLayout();
                     var mouseFace=w.CurrentCard.MouseIcon;
                     var keyFace=w.CurrentCard.KeyGraphic;
                     double centerY(FrameworkElement icon) => icon.TranslatePoint(new Point(icon.ActualWidth/2,icon.ActualHeight/2),w).Y;
-                    Check(Math.Abs(centerY(mouseFace)-centerY(keyFace))<=2 && Math.Abs(mouseFace.ActualHeight-keyFace.ActualHeight)<=2,
+                    Check(Math.Abs(centerY(mouseFace)-centerY(keyFace))<=1.5 && Math.Abs(mouseFace.ActualHeight-keyFace.ActualHeight)<=4,
                         $"mouse and shortcut illustrations share a visual centre and height ({centerY(mouseFace):F1}/{centerY(keyFace):F1}; {mouseFace.ActualHeight:F1}/{keyFace.ActualHeight:F1})");
                     Snapshot("Mousekey");
+                    foreach (var example in new[]{(new MouseSource(MouseKey.Back),"side-back","后退侧键"),
+                        (new MouseSource(MouseKey.Forward),"side-forward","前进侧键"),(new MouseSource(MouseKey.Extra,"btn:7"),"button-7","扩展键 7"),
+                        (new MouseSource(MouseKey.F16),"f16","F16"),(new MouseSource(MouseKey.Extra,"hid:000C:00E2"),"mute","静音"),
+                        (new MouseSource(MouseKey.Extra,"hid:FF01:0002:1234:5678:FF01:0001"),"vendor","FF01·0002")})
+                    {
+                        var c=w.CurrentCard;
+                        c.ShowMapping(example.Item1,[K.RAlt],false,false,true);w.UpdateLayout();
+                        bool side=example.Item1.Button is MouseKey.Back or MouseKey.Forward;
+                        Check(c.SideView.IsVisible==side && c.SourceCaption.IsVisible!=side && c.SourceText.Text==example.Item3 &&
+                            (!side || (example.Item1.Button==MouseKey.Back ? c.SideBack : c.SideForward).Fill==MappingCard.Accent),
+                            "source illustration "+example.Item2+" identifies the reported button");
+                        Snapshot("Mousekey-source-"+example.Item2);
+                    }
+                    w.CurrentCard.ShowMapping(new MouseSource(MouseKey.Left),[K.LAlt,K.Z],false,false,true);
                     Wheel(-120);await Settled();
                     Check(w.PageIndex==1 && w.CurrentCard.NewMapping.IsVisible,"wheel reaches the trailing add card");
                     var viewport=(FrameworkElement)w.FindName("Deck");
@@ -384,8 +432,9 @@ internal static class PortableChecks
                         "settings opens on the fixed shell and preserves the selected add card");
                     Click("More");await Task.Delay(420);
                     Click("NewMapping"); MouseStroke(System.Windows.Input.MouseButton.Left);
-                    Check(runtime.Prefs.MouseBindings!.Length==1 && Label("ShortcutText")=="按快捷键","same mouse button can record a second gesture");
-                    Check(Label("ShortcutText")=="按快捷键" && runtime.Prefs.MouseBindings.Length==1,"draft source waits for an explicit keyboard chord");
+                    Check(runtime.Prefs.MouseBindings!.Length==1 && Label("SourceText")=="按鼠标键","a physical button has only one binding");
+                    MouseStroke(System.Windows.Input.MouseButton.Right);
+                    Check(Legend()=="按快捷键" && runtime.Prefs.MouseBindings.Length==1,"draft source waits for an explicit keyboard chord");
                     Key(System.Windows.Input.Key.Escape);
                     Check(runtime.Prefs.MouseBindings.Length==1 && w.CurrentCard.NewMapping.IsVisible,"Escape restores the add card");
                     Click("NewMapping");MouseStroke(System.Windows.Input.MouseButton.Middle);Chord();
@@ -480,22 +529,25 @@ internal static class PortableChecks
                     Click("NewMapping");MouseStroke(System.Windows.Input.MouseButton.Left);Chord();
                     Check(runtime.Prefs.MouseBindings.Length==1 && runtime.Prefs.MouseBindings[0].EditableOnly,"first mapping can be recorded from the empty deck");
                     Wheel(-120); Click("NewMapping"); MouseStroke(System.Windows.Input.MouseButton.Left);
-                    Check(Label("SourceText")=="按鼠标键","only the identical source and gesture conflicts");
+                    Check(Label("SourceText")=="按鼠标键","a previously bound source stays in capture until a different button is recorded");
                     w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left)
                         {RoutedEvent=System.Windows.Input.Mouse.PreviewMouseDownEvent});
                     await Task.Delay(runtime.Prefs.HoldMs + 60);
                     w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left)
                         {RoutedEvent=System.Windows.Input.Mouse.PreviewMouseUpEvent});
+                    Check(Label("SourceText")=="按鼠标键" && runtime.Prefs.MouseBindings.Length==1,"holding a duplicate button cannot create a second card");
+                    MouseStroke(System.Windows.Input.MouseButton.Middle);
                     Key(System.Windows.Input.Key.RightAlt); Key(System.Windows.Input.Key.RightAlt,false);
-                    Check(Label("GestureText")=="长按" && runtime.Prefs.MouseBindings.Select(b=>b.Trigger).SequenceEqual(
-                        new[]{MouseTrigger.Tap,MouseTrigger.Hold}),"two timings on the same mouse survive recording and save");
+                    Check(runtime.Prefs.MouseBindings.All(b=>b.Trigger==MouseTrigger.Follow),"every recorded binding follows the physical button");
                     Key(System.Windows.Input.Key.Left);await Settled();Snapshot("Mousekey-tap");
                     CheckLinkSpacing(w.CurrentCard);
                     Key(System.Windows.Input.Key.Right);await Settled();
                     Wheel(-120); Click("NewMapping"); Key(System.Windows.Input.Key.BrowserBack);Key(System.Windows.Input.Key.BrowserBack,false);Chord();
                     Check(runtime.Prefs.MouseBindings.Last().SourceCode=="key:A6","dedicated driver keys can be recorded");
                     Click("Source"); Key(System.Windows.Input.Key.BrowserHome);Key(System.Windows.Input.Key.BrowserHome,false);
-                    Check(Label("GestureText")+Label("SourceText")=="点按首页","browser-home input shows its recorded gesture and name");
+                    w.UpdateLayout();
+                    Check(w.CurrentCard.SourceCaption.Visibility==Visibility.Visible && Label("SourceText")=="首页",
+                        $"driver-reported browser home has a single function label ({w.CurrentCard.SourceCaption.Visibility}, {Label("SourceText")})");
                     Click("Shortcut");
                     var five=new[]{System.Windows.Input.Key.LeftCtrl,System.Windows.Input.Key.RightAlt,System.Windows.Input.Key.LeftShift,
                         System.Windows.Input.Key.F12,System.Windows.Input.Key.D3};
@@ -518,7 +570,7 @@ internal static class PortableChecks
                     Snapshot("Mousekey-five");
                     Wheel(240);await Settled();
                     Point Centre(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth/2,e.ActualHeight/2),w);
-                    var arrangement=new FrameworkElement[]{w.CurrentCard.MouseIcon,w.CurrentCard.Direction,w.CurrentCard.KeyGraphic,w.CurrentCard.SourceText,w.CurrentCard.ShortcutText};
+                    var arrangement=new FrameworkElement[]{w.CurrentCard.MouseIcon,w.CurrentCard.Direction,w.CurrentCard.KeyGraphic};
                     var original=arrangement.Select(Centre).ToArray();
                     Click("More");Click("EditMappings");await Task.Delay(430);Snapshot("Mousekey-edit");
                     var remove=w.CurrentCard.Remove;

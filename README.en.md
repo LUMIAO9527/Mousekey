@@ -1,6 +1,6 @@
 # Mousekey
 
-Mousekey is a compact Windows tray app that maps mouse gestures in editable fields to your dictation software’s keyboard shortcuts. The default gesture holds right Alt while you hold the left mouse button. [简体中文](README.md)
+Mousekey is a compact Windows tray app that maps mouse buttons in editable fields to dictation shortcuts. By default the left mouse button maps to right Alt. [简体中文](README.md)
 
 ![Mousekey mapping card](docs/images/compact.png)
 
@@ -10,7 +10,7 @@ Download Mousekey.exe on a 64-bit Windows PC with the .NET 10 Desktop Runtime, t
 
 To migrate from HoldSpeak, close the old process, place Mousekey.exe beside the existing `data` folder, and launch it. You can also rename the HoldSpeak folder to Mousekey. Future releases are available in the app.
 
-- Scroll or drag through the cards. On the last card, record a mouse gesture and then the keyboard shortcut. A tap and a hold on the same physical button can have separate mappings.
+- Scroll or drag through the cards. On the last card, record a mouse button and then its keyboard shortcut. Each button has one mapping. The illustration highlights standard and side buttons. Other inputs are identified by their reported number or function.
 - Click a keycap or a mouse illustration to record that part again. To remove a mapping, open the three-dot menu, choose **编辑映射**, then click **删除** and **确认删除** on its card.
 - Open **版本更新** in the three-dot menu to check GitHub Releases. If a new version is available, choose **更新并重启** to install it and reopen Mousekey. Your mappings are stored in `data/settings.json` beside the executable. Keep that folder with the app when moving it to another directory.
 

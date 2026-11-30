@@ -29,7 +29,7 @@ internal static class CompactIntegration
     {
         var p=new WindowsPlatform();
         var host=new EngineHost(p,settings != null ? ConfigurationStore.Load(settings,out _) : Settings.WindowsDefaults() with {MouseBindings=[
-            new(MouseKey.Left, Keys:[K.F22],Trigger:MouseTrigger.Hold),new(MouseKey.Left, Keys:[K.F20],Trigger:MouseTrigger.Tap),new(MouseKey.Middle, Keys:[K.F21])]});
+            new(MouseKey.Left, Keys:[K.F22]),new(MouseKey.Middle, Keys:[K.F21])]});
         var logDirectory=Path.Combine(Environment.GetEnvironmentVariable("MOUSEKEY_TEST_ARTIFACTS")!,settings == null ? "compact" : "wetype");
         Directory.CreateDirectory(logDirectory);
         var log=Path.Combine(logDirectory,"input.log");
@@ -97,13 +97,13 @@ internal static class CompactIntegration
                         Foreground(); await Task.Delay(120); if(RootAt(ep)!=hwnd)throw new Exception("Fixture is covered"); Console.WriteLine($"fixture expected={hwnd}, foreground={Native.GetForegroundWindow()} ({WindowsPlatform.AppId(Native.GetForegroundWindow())}), editor={ep}");Move(ep); await Task.Delay(70); Mouse(2);await WaitForInput(()=>downs.Contains(WKey.F22));Mouse(4);await WaitForInput(()=>ups.Contains(WKey.F22));
                         Console.WriteLine($"left packets {downs.Count(k=>k==WKey.F22)} down / {ups.Count(k=>k==WKey.F22)} up");
                         Check(downs.Count(k=>k==WKey.F22)==1 && ups.Count(k=>k==WKey.F22)==1,"editable left hold sends one start and one end");
-                        Check(!downs.Contains(WKey.F20),"holding the shared source sends no tap shortcut");
-                        Mouse(2);await Task.Delay(60);Mouse(4);await WaitForInput(()=>ups.Contains(WKey.F20));
-                        Check(downs.Count(k=>k==WKey.F20)==1 && ups.Count(k=>k==WKey.F20)==1 && downs.Count(k=>k==WKey.F22)==1,
-                            "tapping the same source sends only the separate tap shortcut");
+                        Mouse(2);await Task.Delay(40);Mouse(4);await WaitForInput(()=>ups.Count(k=>k==WKey.F22)==2);
+                        Check(downs.Count(k=>k==WKey.F22)==2 && ups.Count(k=>k==WKey.F22)==2,
+                            "tapping the same mouse button sends one complete press of the same key");
                         int starts=downs.Count(k=>k==WKey.F22);
-                        await Task.Delay(550);Move(ep);Mouse(2);await Task.Delay(40);Move(end);await Task.Delay(650);Mouse(4);await Task.Delay(100);
-                        Check(edit.SelectionLength>0 && downs.Count(k=>k==WKey.F22)==starts,"normal left drag selects real textbox text with no shortcut");
+                        await Task.Delay(550);edit.Select(0,0);Move(ep);Mouse(2);await Task.Delay(40);Move(end);await Task.Delay(650);Mouse(4);await Task.Delay(100);
+                        Check(edit.SelectionLength>0 && downs.Count(k=>k==WKey.F22)==starts,
+                            $"normal left drag selects real textbox text with no shortcut ({edit.SelectionLength} characters, {downs.Count(k=>k==WKey.F22)-starts} shortcuts)");
                         var fp=file.PointToScreen(new Point(20,18));var dp=drop.PointToScreen(new Point(40,18));
                         await Task.Run(async () => {
                             Move(fp);Mouse(2);

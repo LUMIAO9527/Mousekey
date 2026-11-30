@@ -9,6 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Mousekey.Compact;
 
@@ -28,11 +30,10 @@ public partial class MainWindow
     {
         updatePage=open;
         CurrentVersion.Text="v"+GitHubUpdates.Current.ToString(3);
-        SettingsBody.IsEnabled=SettingsBody.IsHitTestVisible=!open;
-        UpdateBody.IsEnabled=UpdateBody.IsHitTestVisible=open;
-        int duration=animate ? 150 : 0;
-        Motion.FadeTo(SettingsBody,open ? 0 : 1,duration);
-        Motion.FadeTo(UpdateBody,open ? 1 : 0,duration);
+        KeyboardNavigation.SetTabNavigation(SettingsBody,open ? KeyboardNavigationMode.None : KeyboardNavigationMode.Continue);
+        KeyboardNavigation.SetTabNavigation(UpdateBody,open ? KeyboardNavigationMode.Continue : KeyboardNavigationMode.None);
+        if (!open) UpdateFeedback.BeginAnimation(OpacityProperty,null);
+        updatesReveal.Show(PageHost,SettingsBody,UpdateBody,open,animate,open ? ActivationPoint(OpenUpdates) : null);
         UpdateHeader();
         if (IsActive && animate) Keyboard.Focus(open ? UpdateBody : OpenUpdates);
     }
@@ -52,9 +53,34 @@ public partial class MainWindow
         UpdateAction.Content=action;
     }
 
-    private async void UpdateActionClick(object sender,RoutedEventArgs e) => await RunUpdateAsync(available!=null);
+    private async void UpdateActionClick(object sender,RoutedEventArgs e)
+    {
+        if (updateBusy) return;
+        await RunUpdateAsync(available!=null,ShowUpdateFeedback());
+    }
 
-    private async Task RunUpdateAsync(bool install)
+    private Task ShowUpdateFeedback()
+    {
+        if (!IsVisible || !SystemParameters.ClientAreaAnimation) return Task.CompletedTask;
+        var origin=ActivationPoint(UpdateAction);
+        var mask=Motion.RevealMask(true);
+        mask.Center=mask.GradientOrigin=origin;
+        UpdateFeedback.OpacityMask=mask;
+        var travel=TimeSpan.FromMilliseconds(450);
+        var radius=new DoubleAnimation(.01,Motion.RevealExtent(origin,PageHost.RenderSize),travel) {
+            EasingFunction=new SineEase { EasingMode=EasingMode.EaseInOut }
+        };
+        mask.BeginAnimation(RadialGradientBrush.RadiusXProperty,radius);
+        mask.BeginAnimation(RadialGradientBrush.RadiusYProperty,radius);
+        var fade=new DoubleAnimationUsingKeyFrames { FillBehavior=FillBehavior.Stop };
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(.8,TimeSpan.Zero));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(.65,TimeSpan.FromMilliseconds(280)));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.FromMilliseconds(620)));
+        UpdateFeedback.BeginAnimation(OpacityProperty,fade);
+        return Task.Delay(travel);
+    }
+
+    private async Task RunUpdateAsync(bool install,Task? feedback=null)
     {
         if (updateBusy) return;
         updateBusy=true;
@@ -67,6 +93,7 @@ public partial class MainWindow
                 SetUpdateText("正在下载 v"+package.Version,"0%");
                 var progress=new Progress<int>(percent => { if (updateBusy) UpdateAction.Content=percent+"%"; });
                 await PortableUpdate.PrepareAsync(updates,package,runtime.ConfigDirectory,progress,timeout.Token);
+                if (feedback!=null) await feedback;
                 runtime.Quit?.Invoke();
                 return;
             }

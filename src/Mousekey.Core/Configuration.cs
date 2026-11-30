@@ -55,7 +55,7 @@ public sealed record Settings
     public static Settings WindowsDefaults() => new()
     {
         HoldMs = 500, MovementDip = 4, TriggerAnywhere = false, AllowUnconfirmedTargets = false,
-        MouseBindings = [new(MouseKey.Left, Trigger: MouseTrigger.Hold)],
+        MouseBindings = [new(MouseKey.Left)],
         Profiles = [new() { Name = "右 Alt", Mode = ActivationMode.Hold, WindowsKeys = [Key.RAlt] }]
     };
 

@@ -110,6 +110,7 @@
         <Border x:Name="HomeSurface" CornerRadius="{StaticResource FrameRadius}" Background="{DynamicResource GlassMaterial}"
                 BorderBrush="#C1FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
         <Grid x:Name="MappingLayer">
+          <Grid x:Name="DeckContent">
             <Grid x:Name="Deck" Margin="12,32,12,15" ClipToBounds="True" Background="Transparent"
                   Focusable="True" FocusVisualStyle="{x:Null}">
                 <Canvas>
@@ -126,11 +127,13 @@
                     <Border.RenderTransform><TranslateTransform x:Name="MarkShift"/></Border.RenderTransform>
                 </Border>
             </Grid>
+          </Grid>
+          <Image x:Name="EditingSnapshot" Visibility="Collapsed" Stretch="Fill" IsHitTestVisible="False"/>
         </Grid>
         <Grid x:Name="SettingsLayer" Visibility="Collapsed" Focusable="True" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="Continue">
             <Border IsHitTestVisible="False" CornerRadius="{StaticResource FrameRadius}" Background="#0DA9B2D2"/>
-            <Border x:Name="SettingsBody" Margin="12,33,12,9">
-                <Grid>
+            <Grid x:Name="SettingsBody">
+                <Grid Margin="12,33,12,9">
                     <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="1"/><RowDefinition/><RowDefinition Height="1"/><RowDefinition/></Grid.RowDefinitions>
                     <CheckBox x:Name="HideTray" AutomationProperties.AutomationId="HideTray" Style="{StaticResource SettingRow}" Content="隐藏托盘" Click="TraySettingClick"/>
                     <Border Grid.Row="1" Margin="8,0" Background="#206E768E"/>
@@ -144,8 +147,11 @@
                                 Style="{StaticResource Endpoint}" HorizontalContentAlignment="Center" FontSize="10.8" Content="版本更新" Click="OpenUpdatesClick"/>
                     </Grid>
                 </Grid>
-            </Border>
-            <Grid x:Name="UpdateBody" Margin="16,34,16,10" Visibility="Collapsed" Opacity="0" Focusable="True" FocusVisualStyle="{x:Null}">
+            </Grid>
+            <Grid x:Name="UpdateBody" Visibility="Collapsed" Focusable="True" FocusVisualStyle="{x:Null}">
+                <Border CornerRadius="{StaticResource FrameRadius}" Background="#165E709D" IsHitTestVisible="False"/>
+                <Border x:Name="UpdateFeedback" CornerRadius="{StaticResource FrameRadius}" Background="#656E83B1" Opacity="0" IsHitTestVisible="False"/>
+                <Grid Margin="16,34,16,10">
                 <Grid.RowDefinitions><RowDefinition Height="21"/><RowDefinition/><RowDefinition Height="25"/></Grid.RowDefinitions>
                 <TextBlock Text="当前版本" FontSize="10.5" Foreground="#59637B" VerticalAlignment="Center" Margin="3,0"/>
                 <TextBlock x:Name="CurrentVersion" AutomationProperties.AutomationId="CurrentVersion" HorizontalAlignment="Right"
@@ -155,6 +161,7 @@
                 <Button Grid.Row="2" x:Name="UpdateAction" AutomationProperties.AutomationId="UpdateAction" Style="{StaticResource Endpoint}"
                         HorizontalContentAlignment="Center" Background="#275F6D9C" Foreground="#414F74" FontSize="11.2"
                         FontWeight="Medium" Click="UpdateActionClick" Content="检查更新"/>
+                </Grid>
             </Grid>
         </Grid>
         <Grid x:Name="Header" Margin="14,6,10,0" VerticalAlignment="Top" Height="24" Background="Transparent">

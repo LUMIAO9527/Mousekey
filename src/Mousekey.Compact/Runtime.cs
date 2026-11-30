@@ -18,11 +18,12 @@ internal sealed class Runtime : IDisposable
     private readonly Dispatcher ui;
     private readonly SemaphoreSlim serial = new(1);
     private Settings prefs;
+    private string? legacyBindingsFile;
     private EngineHost? engine;
     private WindowsPlatform? platform;
     private RawMouseSources? raw;
     private bool recordingMouse;
-    internal event Action<MouseSource, SourceEdge, long>? SourceRecorded;
+    internal event Action<MouseSource, SourceEdge>? SourceRecorded;
     internal void SetSourceRecording(bool value)
     {
         recordingMouse = value;
@@ -35,7 +36,7 @@ internal sealed class Runtime : IDisposable
         if (needed && raw == null)
             raw = new RawMouseSources((code, edge, time) =>
             {
-                if (recordingMouse) SourceRecorded?.Invoke(new(MouseKey.Extra, code), edge, time);
+                if (recordingMouse) SourceRecorded?.Invoke(new(MouseKey.Extra, code), edge);
                 else Volatile.Read(ref platform)?.ReceiveRawButton(code, edge, time);
             });
         else if (!needed && raw != null) { raw.Dispose(); raw = null; }
@@ -59,9 +60,12 @@ internal sealed class Runtime : IDisposable
             try { windowsLogin.MigratePreviousName(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
         }
-        prefs = File.Exists(path) || File.Exists(path + ".bak") ? ConfigurationStore.Load(path, out _) : Settings.WindowsDefaults();
+        bool recovered = false;
+        prefs = File.Exists(path) || File.Exists(path + ".bak") ? ConfigurationStore.Load(path, out recovered) : Settings.WindowsDefaults();
         var bindings = prefs.MouseBindings ?? [new MouseBinding(MouseKey.Left)];
-        prefs = prefs with { Enabled = true, MouseBindings = bindings.Select(b=>b with { EditableOnly=true }).ToArray() };
+        var sources = bindings.DistinctBy(b => b.Source).ToArray();
+        if (sources.Length != bindings.Length) legacyBindingsFile = recovered ? path + ".bak" : path;
+        prefs = prefs with { Enabled = true, MouseBindings = sources.Select(b => b with { EditableOnly=true, Trigger=MouseTrigger.Follow }).ToArray() };
     }
     internal void InitializeTray()
     {
@@ -83,7 +87,13 @@ internal sealed class Runtime : IDisposable
     internal void Save(Settings next)
     {
         var old = Prefs;
+        if (legacyBindingsFile != null)
+        {
+            string backup = Path.Combine(ConfigDirectory, "settings.before-button-mapping.json");
+            if (!File.Exists(backup)) File.Copy(legacyBindingsFile, backup);
+        }
         ConfigurationStore.Save(path, next);
+        legacyBindingsFile = null;
         Volatile.Write(ref prefs, next);
         UpdateRawSources();
         if (tray != null) tray.Visible = next.ShowTrayIcon;
