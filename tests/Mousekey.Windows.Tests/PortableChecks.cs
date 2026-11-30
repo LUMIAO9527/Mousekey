@@ -121,7 +121,7 @@ internal static class PortableChecks
                 var login=new TestLoginItem();
                 using(var runtime=new Runtime(path,app.Dispatcher,login))
                 {
-                    var w=new MainWindow(runtime,UpdateChecks.CurrentFeed());w.OpenSettings();await Task.Delay(160);
+                    var w=new MainWindow(runtime,UpdateChecks.CurrentFeed());w.OpenHome();await Task.Delay(160);
                     var hwnd=new WindowInteropHelper(w).Handle;
                     void CheckPopupSize(string entry)
                     {
@@ -178,7 +178,7 @@ internal static class PortableChecks
                     void MouseStroke(System.Windows.Input.MouseButton button)
                     {
                         foreach (bool down in new[]{true,false})
-                            w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,button) {
+                            w.Deck.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,button) {
                                 RoutedEvent=down?System.Windows.Input.Mouse.PreviewMouseDownEvent:System.Windows.Input.Mouse.PreviewMouseUpEvent });
                     }
                     void Key(System.Windows.Input.Key key,bool down=true)
@@ -435,11 +435,23 @@ internal static class PortableChecks
                     Check(runtime.Prefs.MouseBindings!.Length==1 && Label("SourceText")=="按鼠标键","a physical button has only one binding");
                     MouseStroke(System.Windows.Input.MouseButton.Right);
                     Check(Legend()=="按快捷键" && runtime.Prefs.MouseBindings.Length==1,"draft source waits for an explicit keyboard chord");
-                    Key(System.Windows.Input.Key.Escape);
-                    Check(runtime.Prefs.MouseBindings.Length==1 && w.CurrentCard.NewMapping.IsVisible,"Escape restores the add card");
+                    Click("More");
+                    Check(runtime.Prefs.MouseBindings.Length==1 && w.PageIndex==0 && Label("SourceText")=="左键","Back discards the draft and returns to the first mapping");
+                    Wheel(-120);
                     Click("NewMapping");MouseStroke(System.Windows.Input.MouseButton.Middle);Chord();
                     Check(runtime.Prefs.MouseBindings.Length==2 && runtime.Prefs.MouseBindings[1].Keys!.SequenceEqual(new[]{K.LAlt,K.Z}) &&
                         w.PageIndex==1,"recorded rule takes the place of its draft");
+                    Click("Shortcut"); Key(System.Windows.Input.Key.LeftCtrl);Key(System.Windows.Input.Key.Escape);
+                    Key(System.Windows.Input.Key.Escape,false);Key(System.Windows.Input.Key.LeftCtrl,false);
+                    Check(runtime.Prefs.MouseBindings[1].Keys!.SequenceEqual(new[]{K.LCtrl,K.Escape}),"Esc can be recorded as part of a chord");
+                    Click("Shortcut");
+                    var tooMany=new[]{System.Windows.Input.Key.A,System.Windows.Input.Key.B,System.Windows.Input.Key.C,
+                        System.Windows.Input.Key.D,System.Windows.Input.Key.E,System.Windows.Input.Key.F};
+                    foreach(var key in tooMany) Key(key);
+                    foreach(var key in tooMany) Key(key,false);
+                    Check(Legend()=="按快捷键" && runtime.Prefs.MouseBindings[1].Keys!.SequenceEqual(new[]{K.LCtrl,K.Escape}),
+                        "an oversized chord keeps recording on the same step until a valid chord is entered");
+                    Chord();
                     w.UpdateLayout();
                     var paginationBounds=Bounds(w.Pagination);
                     Wheel(60);await Task.Delay(75);
@@ -526,14 +538,17 @@ internal static class PortableChecks
                     using(var reopened=new Runtime(path,app.Dispatcher))
                         Check(reopened.Prefs.MouseBindings!.Length==0,"an empty deck survives a restart");
                     Check(!w.Editing && !w.CurrentCard.Remove.IsHitTestVisible,"deleting the last mapping returns to the add card");
+                    Click("NewMapping");Click("More");
+                    await Until(()=>w.CurrentCard.NewMapping.IsHitTestVisible && !w.CurrentCard.DiagramPage.IsVisible);
+                    Check(w.PageIndex==0 && runtime.Prefs.MouseBindings.Length==0 && !w.SettingsOpen,"Back from an empty draft restores the usable add card");
                     Click("NewMapping");MouseStroke(System.Windows.Input.MouseButton.Left);Chord();
                     Check(runtime.Prefs.MouseBindings.Length==1 && runtime.Prefs.MouseBindings[0].EditableOnly,"first mapping can be recorded from the empty deck");
                     Wheel(-120); Click("NewMapping"); MouseStroke(System.Windows.Input.MouseButton.Left);
                     Check(Label("SourceText")=="按鼠标键","a previously bound source stays in capture until a different button is recorded");
-                    w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left)
+                    w.Deck.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left)
                         {RoutedEvent=System.Windows.Input.Mouse.PreviewMouseDownEvent});
                     await Task.Delay(runtime.Prefs.HoldMs + 60);
-                    w.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left)
+                    w.Deck.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left)
                         {RoutedEvent=System.Windows.Input.Mouse.PreviewMouseUpEvent});
                     Check(Label("SourceText")=="按鼠标键" && runtime.Prefs.MouseBindings.Length==1,"holding a duplicate button cannot create a second card");
                     MouseStroke(System.Windows.Input.MouseButton.Middle);
@@ -664,6 +679,8 @@ internal static class PortableChecks
                         var anchor=new System.Drawing.Rectangle(workArea.Right-56,workArea.Bottom-12,20,10);
                         w.OpenFromTray(anchor);
                         await Task.Delay(150);w.UpdateLayout();
+                        Check(w.PageIndex==0 && Math.Abs(w.PageOffset)<.1 && !w.Editing && !w.SettingsOpen,
+                            "opening via the tray resets both the selected card and its visual offset");
                         CheckPopupSize("tray on "+display.DeviceName);
                         var popup=System.Windows.Automation.AutomationElement.FromHandle(hwnd).Current.BoundingRectangle;
                         Check(popup.Left>=workArea.Left && popup.Right<=workArea.Right+1 && popup.Bottom<=anchor.Top+1 &&

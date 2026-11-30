@@ -184,11 +184,17 @@ internal static class CompactIntegration
                     Move(new Point(left.Left+left.Width/2,left.Top+left.Height/2));Mouse(2);await Task.Delay(45);Mouse(4);
                     await Task.Delay(140);
                     Check((await Find("Shortcut")).Current.Name=="按快捷键","clicking the left-hand keycap starts shortcut recording");
-                    Key(0x1B,false);Key(0x1B,true);await Task.Delay(140);
+                    async Task PointerClick(string id,uint down=2,uint up=4)
+                    {
+                        var rect=(await Find(id)).Current.BoundingRectangle;
+                        Move(new Point(rect.Left+rect.Width/2,rect.Top+rect.Height/2));
+                        Mouse(down);await Task.Delay(55);Mouse(up);
+                    }
+                    await PointerClick("CancelRecording");await Task.Delay(140);
                     Move(new Point(right.Left+right.Width/2,right.Top+right.Height/2));Mouse(2);await Task.Delay(45);Mouse(4);
                     await Task.Delay(150);
                     Check((await Find("Source")).Current.Name=="按鼠标键","clicking the right-hand mouse starts gesture recording");
-                    Key(0x1B,false);Key(0x1B,true);await Task.Delay(140);
+                    await PointerClick("CancelRecording");await Task.Delay(140);
                     var swipe=new Point(right.Left+right.Width/2,right.Top+right.Height/2);
                     double travel = ui.Current.BoundingRectangle.Width * .32;
                     Move(swipe);Mouse(2);await Task.Delay(60);
@@ -196,7 +202,6 @@ internal static class CompactIntegration
                     Move(new Point(swipe.X-travel,swipe.Y));await Task.Delay(50);
                     Mouse(4);await Task.Delay(285);
                     Check((await Find("Source")).Current.Name.Contains("F13"),"swiping across a record button changes card without entering recording");
-                    PostMessage(main,0x20A,120<<16,0);await Task.Delay(250);
                     Check(ConfigurationStore.Load(json,out _).MouseBindings!.Length == 4,"card navigation preserves saved rules");
                     w.Topmost=true;Foreground();Move(ep);Mouse(2);Mouse(4);await Task.Delay(260);product.Refresh();
                     Check(!product.HasExited && VisiblePopup(product.Id)==0,"losing focus keeps the same background instance");
@@ -214,9 +219,29 @@ internal static class CompactIntegration
                     await Task.Delay(160);
                     async Task Invoke(string id) =>
                         ((InvokePattern)(await Find(id)).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                    PostMessage(main,0x020E,(nint)(-480L<<16),0);await Task.Delay(245);
-                    if (!(await Find("Source")).Current.Name.Contains("左键"))
-                        throw new InvalidOperationException("Fixture did not return to its first mapping");
+                    Check((await Find("Source")).Current.Name=="录制鼠标键 左键","reopening after leaving the second card starts on the first mapping");
+                    async Task OpenDraft()
+                    {
+                        PostMessage(main,0x020E,(nint)(480L<<16),0);
+                        await Task.Delay(330);
+                        await PointerClick("NewMapping");
+                        await Find("CancelRecording");
+                        await Task.Delay(480);
+                    }
+                    var beforeDraft=File.ReadAllText(json);
+                    await OpenDraft();
+                    Key(0x1B,false);Key(0x1B,true);await Task.Delay(100);
+                    Check((await Find("Source")).Current.Name=="按鼠标键" && File.ReadAllText(json)==beforeDraft,
+                        "Esc leaves mouse-button recording ready for its source");
+                    await PointerClick("CancelRecording");await Task.Delay(480);
+                    Check((await Find("Source")).Current.Name=="录制鼠标键 左键" && File.ReadAllText(json)==beforeDraft,
+                        "a physical click on Back cancels mouse recording without binding the click");
+                    await OpenDraft();
+                    await PointerClick("Source",8,16);await Task.Delay(120);
+                    Check((await Find("Shortcut")).Current.Name=="按快捷键","recording a free mouse button enters the keyboard step");
+                    await PointerClick("CancelRecording");await Task.Delay(480);
+                    Check((await Find("Source")).Current.Name=="录制鼠标键 左键" && File.ReadAllText(json)==beforeDraft,
+                        "Back from keyboard recording discards the partial mapping and keeps the popup open");
                     await Invoke("More"); await Task.Delay(370); await Invoke("EditMappings"); await Task.Delay(330);
                     var frame=ui.Current.BoundingRectangle;
                     var mask=(await Find("RemoveMapping")).Current.BoundingRectangle;
@@ -272,9 +297,32 @@ internal static class CompactIntegration
                     await Until(()=>ConfigurationStore.Load(json,out _).MouseBindings!.Length==3);
                     Check(!ConfigurationStore.Load(json,out _).MouseBindings!.Any(binding=>binding.Button==MouseKey.F13),
                         "two complete clicks at the identical position remove exactly the chosen fixture mapping");
-                    await Invoke("DoneEditing");await Task.Delay(200);
+                    await Invoke("DoneEditing");await Task.Delay(500);
+                    await OpenDraft();
+                    await PointerClick("Source",8,16);await Task.Delay(140);
+                    Key(0xA0,false);
+                    try { w.Topmost=true;Foreground();await Until(()=>Native.GetForegroundWindow()==hwnd); }
+                    finally { Key(0xA0,true); }
+                    string external=edit.Text;
+                    Key(0x51,false);Key(0x51,true);await Until(()=>edit.Text!=external);
+                    Check(VisiblePopup(product.Id)==main && (await Find("Shortcut")).Current.Name=="按快捷键" &&
+                        ConfigurationStore.Load(json,out _).MouseBindings!.Length==3,
+                        "the keyboard draft survives loss of focus while an external editor receives its own input");
+                    w.Topmost=false;
+                    using(var wake=Start(Exe,"--config-dir",cfg)){await wake.WaitForExitAsync();}
+                    await Until(()=>Native.GetForegroundWindow()==main);
+                    Check((await Find("Shortcut")).Current.Name=="按快捷键","reopening a live recording resumes the same step");
+                    Key(0x1B,false);Key(0x1B,true);
+                    await Until(()=>ConfigurationStore.Load(json,out _).MouseBindings!.Length==4);
+                    var escaped=ConfigurationStore.Load(json,out _).MouseBindings!.Last();
+                    Check(escaped.Button==MouseKey.Right && escaped.Keys!.SequenceEqual(new[]{K.Escape}),
+                        "physical Esc saves the recorded shortcut with the pending source and no stale modifier");
                     Key(0x1B,false);Key(0x1B,true);await Task.Delay(150);product.Refresh();
                     Check(!product.HasExited && VisiblePopup(product.Id)==0,"Escape dismisses popup to background");
+                    int escapePresses=ups.Count(k=>k==WKey.Escape);
+                    w.Topmost=true;Foreground();Move(ep);Mouse(8);await Task.Delay(80);Mouse(16);
+                    await WaitForInput(()=>ups.Count(k=>k==WKey.Escape)>escapePresses);
+                    Check(ups.Count(k=>k==WKey.Escape)==escapePresses+1,"the new mouse mapping delivers Esc to a native editor");
                 }
                 finally{if(!product.HasExited)product.Kill(true);await EndProcess(product);}
             }

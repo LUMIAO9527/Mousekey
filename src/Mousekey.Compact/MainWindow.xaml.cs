@@ -50,7 +50,7 @@ public partial class MainWindow : Window
     private double PageWidth => Math.Max(1,Deck.ActualWidth);
     private double PageStride => PageWidth + PageGap;
     private Recording recording;
-    private bool adding, didRelease, swiping;
+    private bool adding, didRelease, invalidChord, swiping;
     private MouseSource? draftSource, pressedMouse;
     private Point? swipeStart;
     private TouchDevice? touch;
@@ -59,7 +59,7 @@ public partial class MainWindow : Window
     private ShortcutRecorder? recorder;
     private readonly PageReveal settingsReveal = new();
     private readonly PageReveal updatesReveal = new();
-    private readonly PageReveal editExit = new();
+    private readonly PageReveal deckReveal = new();
     private Point? clickPoint;
     private MouseBinding? pendingRemoval;
     private bool settingsOpen, editing;
@@ -87,7 +87,11 @@ public partial class MainWindow : Window
             glass.Attach();
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowMessage);
         };
-        Deactivated += (_,_) => Dispatcher.BeginInvoke(DismissIfOutside, DispatcherPriority.ApplicationIdle);
+        Activated += (_,_) => { if (recording != Recording.None) Listen(); };
+        Deactivated += (_,_) => {
+            if (recording != Recording.None) StopListening();
+            else Dispatcher.BeginInvoke(DismissIfOutside, DispatcherPriority.ApplicationIdle);
+        };
         wheelSnap.Tick += (_,_) => SettleWheel();
         Deck.SizeChanged += (_,_) => {
             double band = Math.Min(.5, EdgeFadeWidth / PageWidth);
@@ -103,8 +107,8 @@ public partial class MainWindow : Window
             clickPoint = e.GetPosition(PageHost);
             Dispatcher.BeginInvoke(() => clickPoint = null, DispatcherPriority.Input);
         };
-        PreviewMouseDown += CaptureMouseDown;
-        PreviewMouseUp += CaptureMouseUp;
+        Deck.PreviewMouseDown += CaptureMouseDown;
+        Deck.PreviewMouseUp += CaptureMouseUp;
         PreviewKeyDown += CaptureKeyDown;
         PreviewKeyUp += CaptureKeyUp;
         PreviewMouseWheel += (_,e) => { e.Handled = true; PageWheel(-e.Delta); };
@@ -129,29 +133,46 @@ public partial class MainWindow : Window
         positioned = true;
         var handle = new WindowInteropHelper(this).EnsureHandle();
         TrayPlacement.Position(handle, anchor, Width, Height);
-        OpenSettings();
+        OpenHome();
         TrayPlacement.Position(handle, anchor, Width, Height);
     }
 
-    internal void OpenSettings()
+    internal void OpenHome()
     {
         var handle = new WindowInteropHelper(this).EnsureHandle();
         if (!positioned) { TrayPlacement.Center(handle, System.Windows.Forms.Cursor.Position, Width, Height); positioned = true; }
+        if (recording == Recording.None)
+        {
+            ShowSettingsPage(false,false);
+            SetEditing(false,0);
+        }
         if (!IsVisible) { runtime.SetPopupVisible(true); glass.CaptureBackdrop(); }
-        Show(); Activate(); Focus();
+        Show(); Activate();
+        if (recording == Recording.None) Focus();
     }
     private void DismissIfOutside()
-    { if (IsVisible && !IsActive) CloseToBackground(); }
-    private void CloseToBackground() { if (editing) SetEditing(false); ShowSettingsPage(false,false); EndRecording(); ResetDrag(); StopWheel(); PositionPage(index,0); Hide(); runtime.SetPopupVisible(false); glass.Clear(); }
+    { if (IsVisible && !IsActive && recording == Recording.None) CloseToBackground(); }
+    private void CloseToBackground()
+    {
+        Hide();
+        ResetDrag();
+        StopWheel();
+        runtime.SetPopupVisible(false);
+        glass.Clear();
+    }
     protected override void OnClosing(CancelEventArgs e)
     {
-        EndRecording();
-        if (!AllowClose && !Dispatcher.HasShutdownStarted) { e.Cancel = true; CloseToBackground(); }
+        if (AllowClose || Dispatcher.HasShutdownStarted) EndRecording();
+        else
+        {
+            e.Cancel = true;
+            if (recording == Recording.None) CloseToBackground();
+        }
         base.OnClosing(e);
     }
     private void DragHeader(object sender, MouseButtonEventArgs e)
     {
-        if (recording != Recording.None || e.LeftButton != MouseButtonState.Pressed) return;
+        if (e.LeftButton != MouseButtonState.Pressed) return;
         double x = Left, y = Top;
         DragMove();
         if (IsVisible && (Math.Abs(Left-x) > .5 || Math.Abs(Top-y) > .5)) glass.RefreshAfterDrag();
@@ -254,11 +275,8 @@ public partial class MainWindow : Window
     {
         int next = Math.Clamp(target,0,LastPage);
         bool moveFocus = next != index && CurrentCard.IsKeyboardFocusWithin;
-        if (next != index)
-        {
-            FinishReturningPage();
-            pendingRemoval = null;
-        }
+        FinishReturningPage();
+        if (next != index) pendingRemoval = null;
         index = next;
         Paint(); PositionPage(index, animate ? 300 : 0);
         if (moveFocus && IsActive) Keyboard.Focus(Deck);
@@ -392,16 +410,17 @@ public partial class MainWindow : Window
 
     private void BeginRecording(Recording kind, bool append = false)
     {
-        EndRecording();
         adding = append; recording = kind;
+        Topmost = true;
         Listen();
     }
     private void Listen()
     {
         Paint();
+        if (!IsActive || recorder != null) return;
         if (recording == Recording.Mouse)
         {
-            Source.Focus(); Mouse.Capture(this,CaptureMode.SubTree);
+            Source.Focus();
             runtime.SetSourceRecording(true);
             int current = ++epoch;
             recorder = new ShortcutRecorder(new WindowInteropHelper(this).Handle, (vk,down) =>
@@ -417,16 +436,32 @@ public partial class MainWindow : Window
                 Dispatcher.BeginInvoke(() => { if (current == epoch) ChordEvent(vk,down); }, DispatcherPriority.Input));
         }
     }
+    private void StopListening()
+    {
+        epoch++;
+        runtime.SetSourceRecording(false);
+        recorder?.Dispose(); recorder = null;
+        pressed.Clear(); chord.Clear(); didRelease = invalidChord = false; pressedMouse = null;
+        if (Mouse.Captured == Deck) Mouse.Capture(null);
+        if (feedback != null) feedback.IsOpen = false;
+    }
     private void EndRecording()
     {
         if (recording == Recording.None) return;
-        recording = Recording.None; adding = false; epoch++;
-        runtime.SetSourceRecording(false);
-        recorder?.Dispose(); recorder = null;
-        pressed.Clear(); chord.Clear(); didRelease = false; draftSource = pressedMouse = null;
-        if (Mouse.Captured == this) Mouse.Capture(null);
+        recording = Recording.None; adding = false; draftSource = null;
+        StopListening();
+        Topmost = false;
         if (IsActive && IsVisible) Keyboard.Focus(Deck);
         Paint();
+    }
+    private void CancelRecording()
+    {
+        if (adding && index != 0)
+        {
+            RevealDeckChange(() => { EndRecording(); GoTo(0,false); });
+            return;
+        }
+        EndRecording();
     }
     private void SourceEvent(MouseSource source, SourceEdge edge)
     {
@@ -449,10 +484,8 @@ public partial class MainWindow : Window
         draftSource = source;
         if (adding)
         {
-            recorder?.Dispose(); recorder = null; epoch++;
+            StopListening();
             recording = Recording.Keyboard;
-            runtime.SetSourceRecording(false);
-            if (Mouse.Captured == this) Mouse.Capture(null);
             Listen(); return;
         }
         var rules = Rules.ToArray();
@@ -467,35 +500,47 @@ public partial class MainWindow : Window
     };
     private void CaptureMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (recording != Recording.Mouse) return;
-        if (FromMouse(e.ChangedButton) is { } b) SourceEvent(new(b), SourceEdge.Down);
+        if (recording != Recording.Mouse || FromMouse(e.ChangedButton) is not { } button) return;
+        if (pressedMouse == null) Mouse.Capture(Deck,CaptureMode.SubTree);
         e.Handled = true;
+        SourceEvent(new(button), SourceEdge.Down);
     }
     private void CaptureMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (recording != Recording.Mouse || pressedMouse == null) return;
+        if (recording != Recording.Mouse || FromMouse(e.ChangedButton) is not { } button || pressedMouse != new MouseSource(button)) return;
+        if (Mouse.Captured == Deck) Mouse.Capture(null);
         e.Handled = true;
-        if (FromMouse(e.ChangedButton) is { } b) SourceEvent(new(b), SourceEdge.Up);
+        SourceEvent(new(button), SourceEdge.Up);
     }
     private static InputKey WpfKey(KeyEventArgs e) => e.Key == InputKey.System ? e.SystemKey :
         e.Key == InputKey.ImeProcessed ? e.ImeProcessedKey : e.Key;
     private void CaptureKeyDown(object sender, KeyEventArgs e)
     {
         var key = WpfKey(e);
-        if (editing && e.IsRepeat && key is InputKey.Enter or InputKey.Space) { e.Handled=true; return; }
-        if (key == InputKey.Escape)
+        if (recording == Recording.Keyboard)
         {
-            e.Handled = true;
-            if (updatePage) ShowUpdatePage(false); else if (Confirming) CancelRemoval(); else if (settingsOpen) ShowSettingsPage(false); else if (editing) FinishEditing(); else if (recording == Recording.None) CloseToBackground(); else EndRecording();
+            e.Handled = true; ChordEvent(KeyInterop.VirtualKeyFromKey(key), true);
+            return;
         }
-        else if (settingsOpen) return;
-        else if (recording == Recording.Keyboard) { e.Handled = true; ChordEvent(KeyInterop.VirtualKeyFromKey(key), true); }
-        else if (recording == Recording.Mouse)
+        if (recording == Recording.Mouse)
         {
             e.Handled = true;
             if (!e.IsRepeat && MouseKeyboardSource.TryMatch(KeyInterop.VirtualKeyFromKey(key), false, out var source))
                 SourceEvent(source, SourceEdge.Down);
+            return;
         }
+        if (editing && e.IsRepeat && key is InputKey.Enter or InputKey.Space) { e.Handled=true; return; }
+        if (key == InputKey.Escape)
+        {
+            e.Handled = true;
+            if (e.IsRepeat) return;
+            if (updatePage) ShowUpdatePage(false);
+            else if (Confirming) CancelRemoval();
+            else if (settingsOpen) ShowSettingsPage(false);
+            else if (editing) FinishEditing();
+            else CloseToBackground();
+        }
+        else if (settingsOpen) return;
         else if (key is InputKey.Left or InputKey.Right) { e.Handled = true; Navigate(key == InputKey.Left ? -1 : 1); }
     }
     private void CaptureKeyUp(object sender, KeyEventArgs e)
@@ -512,17 +557,22 @@ public partial class MainWindow : Window
     private void ChordEvent(int vk, bool down)
     {
         if (recording != Recording.Keyboard) return;
-        if (vk == 0x1B) { EndRecording(); return; }
         if (!Codes.TryGetValue(vk, out var key)) { Tip(Shortcut, "这个键无法录制"); return; }
         if (down)
         {
             if (!pressed.Add(key)) return;
-            if (didRelease || chord.Count >= 5) { EndRecording(); Tip(Shortcut, "请重新录制组合键"); return; }
-            chord.Add(key); return;
+            if (!invalidChord)
+            {
+                invalidChord = didRelease || chord.Count >= 5;
+                if (invalidChord) Tip(Shortcut, "请重新录制组合键");
+                else chord.Add(key);
+            }
+            return;
         }
         if (!pressed.Remove(key)) return;
         didRelease = true;
         if (pressed.Count != 0) return;
+        if (invalidChord) { chord.Clear(); didRelease = invalidChord = false; return; }
         var keys = chord.OrderBy(k => Modifier(k) ? 0 : 1).ToArray();
         var rules = Rules.ToList();
         if (adding) rules.Add(new(draftSource!.Value.Button, Keys: keys, SourceCode: draftSource.Value.Code));
@@ -551,6 +601,7 @@ public partial class MainWindow : Window
     }
     private void MoreClick(object sender, RoutedEventArgs e)
     {
+        if (recording != Recording.None) { CancelRecording(); return; }
         int slot = wheelActive ? (int)Math.Round(ScrollPosition,MidpointRounding.AwayFromZero) : index;
         StopWheel();
         ResetDrag();
@@ -558,12 +609,12 @@ public partial class MainWindow : Window
         if (updatePage) { ShowUpdatePage(false); return; }
         if (settingsOpen) { ShowSettingsPage(false); return; }
         if (editing) { FinishEditing(); return; }
-        EndRecording(); ShowSettingsPage(true);
+        ShowSettingsPage(true);
     }
 
     private void UpdateHeader()
     {
-        if (settingsOpen)
+        if (settingsOpen || recording != Recording.None)
         {
             MoveStroke(GlyphFirst,new(10,3.5),new(5.6,8));
             MoveStroke(GlyphMiddle,new(5.6,8),new(5.6,8));
@@ -581,9 +632,11 @@ public partial class MainWindow : Window
             MoveStroke(GlyphMiddle,new(7.75,8),new(8.25,8));
             MoveStroke(GlyphLast,new(12.8,8),new(13.3,8));
         }
-        string label = updatePage ? "返回设置" : settingsOpen ? "返回映射" : editing ? "完成编辑" : "更多";
+        string label = recording != Recording.None ? (adding ? "取消添加映射" : "取消录制")
+            : updatePage ? "返回设置" : settingsOpen ? "返回映射" : editing ? "完成编辑" : "更多";
+        More.ToolTip = recording != Recording.None ? label : null;
         AutomationProperties.SetName(More,label);
-        AutomationProperties.SetAutomationId(More,settingsOpen ? "SettingsBack" : editing ? "DoneEditing" : "More");
+        AutomationProperties.SetAutomationId(More,recording != Recording.None ? "CancelRecording" : settingsOpen ? "SettingsBack" : editing ? "DoneEditing" : "More");
     }
 
     private void MoveStroke(LineGeometry line, Point start, Point end)
@@ -610,31 +663,36 @@ public partial class MainWindow : Window
         return button.TranslatePoint(center,PageHost);
     }
 
-    private void SetEditing(bool enabled)
+    private void SetEditing(bool enabled, int? page = null)
     {
-        if (EditingSnapshot.Source!=null)
-            editExit.Show(MappingLayer,DeckContent,EditingSnapshot,false,false,completed:() => EditingSnapshot.Source=null);
         pendingRemoval = null;
         editing = enabled && Rules.Length > 0;
         StopWheel(); ResetDrag();
-        GoTo(Math.Min(index,LastPage),false);
+        GoTo(page ?? index,false);
     }
 
     private void FinishEditing()
     {
-        if (!SystemParameters.ClientAreaAnimation || !IsVisible) { SetEditing(false); return; }
+        RevealDeckChange(() => {
+            SetEditing(false);
+            foreach (var card in pages) card.FinishEditFeedback();
+        });
+    }
+
+    private void RevealDeckChange(Action change)
+    {
+        if (!SystemParameters.ClientAreaAnimation || !IsVisible) { change(); return; }
         var dpi=VisualTreeHelper.GetDpi(DeckContent);
         var frame=new System.Windows.Media.Imaging.RenderTargetBitmap(
             Math.Max(1,(int)Math.Round(DeckContent.ActualWidth*dpi.DpiScaleX)),
             Math.Max(1,(int)Math.Round(DeckContent.ActualHeight*dpi.DpiScaleY)),
             dpi.PixelsPerInchX,dpi.PixelsPerInchY,PixelFormats.Pbgra32);
         frame.Render(DeckContent); frame.Freeze();
-        SetEditing(false);
-        // The outgoing snapshot supplies the editing appearance during the reveal.
-        foreach (var card in pages) card.FinishEditFeedback();
-        EditingSnapshot.Source=frame;
-        EditingSnapshot.Visibility=Visibility.Visible;
-        editExit.Show(MappingLayer,DeckContent,EditingSnapshot,false,true,ActivationPoint(More),() => EditingSnapshot.Source=null);
+        var origin=ActivationPoint(More);
+        change();
+        DeckSnapshot.Source=frame;
+        DeckSnapshot.Visibility=Visibility.Visible;
+        deckReveal.Show(MappingLayer,DeckContent,DeckSnapshot,false,true,origin,() => DeckSnapshot.Source=null);
     }
 
     private void EditMappingsClick(object sender, RoutedEventArgs e)
@@ -648,6 +706,8 @@ public partial class MainWindow : Window
     private void FinishReturningPage()
     {
         if (!settingsOpen && SettingsLayer.Visibility == Visibility.Visible) ShowSettingsPage(false,false);
+        if (DeckSnapshot.Source!=null)
+            deckReveal.Show(MappingLayer,DeckContent,DeckSnapshot,false,false,completed:() => DeckSnapshot.Source=null);
     }
 
     private void ShowSettingsPage(bool open, bool animate = true, Point? origin = null)

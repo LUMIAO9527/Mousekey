@@ -128,7 +128,7 @@
                 </Border>
             </Grid>
           </Grid>
-          <Image x:Name="EditingSnapshot" Visibility="Collapsed" Stretch="Fill" IsHitTestVisible="False"/>
+          <Image x:Name="DeckSnapshot" Visibility="Collapsed" Stretch="Fill" IsHitTestVisible="False"/>
         </Grid>
         <Grid x:Name="SettingsLayer" Visibility="Collapsed" Focusable="True" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="Continue">
             <Border IsHitTestVisible="False" CornerRadius="{StaticResource FrameRadius}" Background="#0DA9B2D2"/>

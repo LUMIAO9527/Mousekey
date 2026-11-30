@@ -64,7 +64,7 @@ internal static class Program
                 using var runtime = new Runtime(Path.Combine(directory, "settings.json"), app.Dispatcher);
                 var window = new MainWindow(runtime);
                 app.MainWindow = window;
-                var registration = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(window.OpenSettings), null, Timeout.Infinite, false);
+                var registration = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(window.OpenHome), null, Timeout.Infinite, false);
                 try
                 {
                     runtime.OpenFromTray = window.OpenFromTray;
@@ -77,7 +77,7 @@ internal static class Program
                         window.ShowUpdateResult(updated);
                         PortableUpdate.Complete(args[status+1],args[status+2],updated);
                     }
-                    else if (!background) window.OpenSettings();
+                    else if (!background) window.OpenHome();
                     app.Dispatcher.BeginInvoke(new Action(runtime.Start));
                     return app.Run();
                 }

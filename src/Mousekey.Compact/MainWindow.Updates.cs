@@ -40,7 +40,7 @@ public partial class MainWindow
 
     internal void ShowUpdateResult(bool updated)
     {
-        OpenSettings();
+        OpenHome();
         ShowSettingsPage(true,false);
         ShowUpdatePage(true,false);
         SetUpdateText(updated ? "已更新至最新版本" : "更新未完成，已恢复原版本","检查更新");

@@ -10,7 +10,7 @@ Download Mousekey.exe on a 64-bit Windows PC with the .NET 10 Desktop Runtime, t
 
 To migrate from HoldSpeak, close the old process, place Mousekey.exe beside the existing `data` folder, and launch it. You can also rename the HoldSpeak folder to Mousekey. Future releases are available in the app.
 
-- Scroll or drag through the cards. On the last card, record a mouse button and then its keyboard shortcut. Each button has one mapping. The illustration highlights standard and side buttons. Other inputs are identified by their reported number or function.
+- The panel opens on the first mapping. Scroll or drag to the last card to record a mouse button and then its shortcut. You can switch windows and return to a recording, or cancel it with the back arrow. The illustration highlights standard and side buttons. Other inputs show their reported number or function.
 - Click a keycap or a mouse illustration to record that part again. To remove a mapping, open the three-dot menu, choose **编辑映射**, then click **删除** and **确认删除** on its card.
 - Open **版本更新** in the three-dot menu to check GitHub Releases. If a new version is available, choose **更新并重启** to install it and reopen Mousekey. Your mappings are stored in `data/settings.json` beside the executable. Keep that folder with the app when moving it to another directory.
 
