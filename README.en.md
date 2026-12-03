@@ -25,10 +25,8 @@ The portable release is unsigned. Windows may display an unknown-publisher warni
 | Remove a mapping | Open **··· → 编辑映射**, choose **删除** on the card, then **确认删除**. Press Esc or change cards to dismiss the confirmation. The check mark exits edit mode. |
 | Open settings | Click the tray icon or run the app again. Open **···** to change tray visibility or startup at login. |
 
-## Updates and migration
+## Updates and settings
 
 Open **··· → 版本更新** to check GitHub Releases. Choose **更新并重启** to install an available update and reopen the app. Mappings are stored in `data/settings.json` beside the executable. Keep the entire `data` folder with the app when moving it.
 
-To migrate from HoldSpeak, close the old process and place `Mousekey.exe` beside the existing `data` folder. You can also rename the application folder to Mousekey.
-
-Mousekey uses the Windows input monitoring and editable-field detection from the upstream project. [HoldSpeak v0.1.25](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25) · [MIT License](LICENSE)
+[MIT License](LICENSE) · [Attribution](ATTRIBUTION.md)

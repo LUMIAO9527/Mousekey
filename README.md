@@ -27,11 +27,11 @@
 
 鼠标图会高亮选中的常规键或侧键，键帽会区分左右修饰键。设备上报的扩展键、媒体键和驱动功能键会显示编号或名称，悬停可查看完整识别码。不同鼠标上报相同输入代码时，共用该映射。
 
-## 更新与迁移
+## 更新与配置
 
 - **检查更新**　打开「··· → 版本更新」。发现新版后点「更新并重启」，已有映射会保留。
 - **更换目录**　映射保存在程序旁的 `data/settings.json`。移动程序时，把整个 `data` 文件夹一并带走。
-- **从 HoldSpeak 迁移**　先退出旧程序，把 `Mousekey.exe` 放在原有 `data` 文件夹旁，再启动。原程序目录也可改名为 Mousekey。旧配置中同一按键有多条映射时，沿用排在前面的快捷键；首次保存会备份为 `data/settings.before-button-mapping.json`。
+- **配置备份**　升级旧配置时，同一按键有多条映射会沿用第一条。首次保存时，原配置会备份到 `data/settings.before-button-mapping.json`。
 
 ## 构建与验证
 
@@ -44,4 +44,4 @@ dotnet run --project tests/Mousekey.Core.Tests -c Release
 
 Windows 测试入口 `tests/Mousekey.Windows.Tests` 支持 `--compact`、`--interactive-mouse` 和 `--updates`。
 
-Mousekey 的 Windows 输入监听与输入框探测实现源自 [HoldSpeak v0.1.25](https://github.com/wantosure-cmd/HoldSpeak/tree/v0.1.25)，采用 [MIT 许可](LICENSE)。
+[MIT 许可](LICENSE) · [代码来源与署名](ATTRIBUTION.md)
