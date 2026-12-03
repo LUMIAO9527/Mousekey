@@ -6,7 +6,7 @@ body:
     id: environment
     attributes:
       label: 系统与 Mousekey 版本
-      description: 例如 Windows 11、Mousekey 0.1.6；Mac 请填写芯片类型。
+      description: 请填写系统版本和 Mousekey 版本。
     validations:
       required: true
   - type: input

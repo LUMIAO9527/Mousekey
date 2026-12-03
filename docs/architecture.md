@@ -1,6 +1,8 @@
-# 架构与约束
+# 桌面应用与共享引擎
 
-## 默认全局模式（0.1.14）
+本文描述 `Mousekey.App` 与共享手势引擎。Windows 便携版的界面和映射入口位于 `src/Mousekey.Compact`。
+
+## 默认全局模式
 
 `triggerAnywhere` 默认 true。鼠标按下仅记录手势；到长按阈值读取当前前台应用、检查黑名单，再按快捷方式模式选择配置并调用 Begin，松开调用 End。不发起 HoverRequested／ProbeRequested／ActiveRequested，启动时跳过 UIA／AX 预热，不依据控件、密码、只读、焦点、应用切换或窗口切换终止。手势移动取消、双击保留、实体键取消、最长保持、暂停与故障释放仍保留。应用规则仅决定明确禁用；回填位置由原语音输入法和当前焦点决定。以下检测细节仅适用于高级 JSON 中显式关闭全局模式的兼容路径。
 
@@ -73,26 +75,26 @@ Windows 的 Edit／Document 可通过可写 ValuePattern 或 TextPattern 的 IsR
 
 Mac 在命中测试前询问前台应用是否声明 AXManualAccessibility 可写；只对声明此接口的应用设置 true，以请求其暴露辅助功能树。不会修改未声明该属性的原生应用，也不在退出时关闭其他辅助技术正在使用的树。第一次请求后若树尚未出现，返回 accessibility_enabled_retry；不跳过编辑目标复核。见 [Electron 官方辅助功能文档](https://github.com/electron/electron/blob/main/docs/tutorial/accessibility.md)。此适配仍须 Mac 实机验证。
 
-## 当前输入法路由（0.1.19）
+## 当前输入法路由
 
 `shortcutSelection` 为 `fixed`（默认）或 `automatic`。固定模式只取 `defaultProfileId`；自动模式以 `inputMethodBindings[].inputMethodId` 精确匹配当前系统输入法，再引用 `profileId`。应用规则保留启用开关，旧 `profileId` 字段兼容解析但不参与引擎选择。未知、未映射或状态切换期间无法确认时停止本次手势，不回退到别的快捷键。
 
 Windows 读取前台线程 HKL，再查询相同语言的 TSF 活动键盘配置；按 TIP CLSID 和 profile GUID 保存稳定标识，并在返回前复查前台窗口和 HKL。本机微信与搜狗共用 HKL，必须读取活动 TSF 配置。只读取输入法标识和名称，不检查后台进程。macOS 读取 TIS 当前输入源及已启用输入源列表，使用系统输入源 ID。
 
 在长按达到阈值前复读当前输入法，一旦 Begin 成功，End 始终使用原会话配置。界面每 500ms 更新显示；状态机直接读取系统状态，不依赖界面轮询结果。快捷键编辑需要保存；模式选择立即持久化。新检测到的微信／搜狗提供可编辑初始预设；已有配置不自动覆盖。
-## 登录启动（0.1.20）
+## 登录启动
 
 App 层的 `IAutoStart` 独立于 Core 的语音配置。Windows 当前用户 Run 项与 Mac LaunchAgent 是状态来源；配置导入、常规设置保存、暂停／启用不修改系统启动项。UI 通过明确点击圆钮写入，失败后重读系统并反馈。
 
 登记参数包含发布可执行文件、`--autostart`、`--config-dir` 与完整配置路径。Windows 按命令行参数规则转义引号及末尾反斜杠；Mac 用 XML ProgramArguments，不经过 shell。Program 在首次访问 AppPaths 前应用配置目录。后台入口不设 lifetime.MainWindow，避免登录弹窗；托盘持有窗口并允许显示。自动入口先刷新输入法映射，再正常启用 EngineHost，复用现有单实例与监听独占机制。
 
 启动项没有 KeepAlive 或重启服务；关闭软件后不会立刻重启。Mac 文件在下次登录加载，不即时启动第二个实例。便携文件路径改变后需要用户重新登记。注册表及文件写入使用当前用户权限。
-## 前台规则判定时机（0.1.23）
+## 前台规则判定时机
 
 低级鼠标按下回调可能先于点击目标窗口成为前台。全局模式不在 Down 阶段解析应用规则或输入法；Candidate 到阈值时读取前台窗口、应用标识及输入法，再复查前台是否变化。前台未知或读取期间切换时不发送，提示重新长按；黑名单仅影响本次手势，不暂停全局监听。
 
 Windows 每次按当前前台窗口读取所属进程名，不再缓存句柄到进程名的映射，不枚举后台应用，不按鼠标悬停控件判断黑名单。开始成功后继续保持原会话的结束配置，避免原输入法浮层抢前台导致提前终止。可选旧检测模式仍有原输入目标校验，未扩展其切换策略。
-## 单一快捷键编辑入口（0.1.24）
+## 单一快捷键编辑入口
 
 Core JSON 不变。固定 UI 选择器直接写 defaultProfileId，并加载该配置字段；常规设置不再读写 defaultProfileId。自动 UI 选择系统输入法，按 inputMethodBindings 找到编辑配置，不修改固定选择。没有映射的输入法从空按键开始，保存时建立 Profile 与 Binding。多个输入法共享旧 Profile 时，编辑其中之一创建新 Profile 并重绑该输入法，保留其他关联及固定选择。
 

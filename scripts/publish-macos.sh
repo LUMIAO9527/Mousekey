@@ -8,7 +8,9 @@ out="$root/artifacts/Mousekey-$rid"
 bundle="$out/Mousekey.app"
 mkdir -p "$bundle/Contents/MacOS"
 dotnet publish "$root/src/Mousekey.App/Mousekey.App.csproj" -c Release -r "$rid" --self-contained true -p:MousekeyPlatform=Mac -o "$bundle/Contents/MacOS"
-cp "$root/packaging/macos/Info.plist" "$bundle/Contents/Info.plist"
+version="$(dotnet msbuild "$root/src/Mousekey.App/Mousekey.App.csproj" -nologo -p:MousekeyPlatform=Mac -getProperty:Version)"
+[[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || { echo "Invalid bundle version: $version" >&2; exit 1; }
+sed "s/@MOUSEKEY_VERSION@/$version/" "$root/packaging/macos/Info.plist" > "$bundle/Contents/Info.plist"
 chmod +x "$bundle/Contents/MacOS/Mousekey.App"
 if command -v codesign >/dev/null; then codesign --force --deep --sign - "$bundle"; fi
 echo "Development bundle (not notarized): $bundle"
