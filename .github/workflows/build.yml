@@ -24,6 +24,14 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Core checks
         run: dotnet run --project tests/Mousekey.Core.Tests -c Release
+      - name: UI checks
+        run: dotnet run --project tests/Mousekey.UI.Tests -c Release -- --native-autostart
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Mousekey-ui-diagnostics
+          path: artifacts/ui/
+          if-no-files-found: ignore
       - name: Update checks
         run: dotnet run --project tests/Mousekey.Windows.Tests -c Release -- --updates
       - name: Publish Windows app

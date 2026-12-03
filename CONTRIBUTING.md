@@ -2,6 +2,8 @@
 
 使用 .NET 10 SDK。提交前执行 Core 和 UI 测试；Windows 系统适配变更还要在交互式桌面执行 Windows 测试。
 
+Windows 上运行 `dotnet run --project tests/Mousekey.UI.Tests -c Release -- --native-autostart` 可在独立的测试注册表项中验证登录自启。省略该参数可运行常规界面测试。失败详情见 `artifacts/ui/failure.txt`。
+
 翻译说明见 [界面翻译](docs/localization.md)。新增或修改界面文字时，同时维护英文、日文、韩文资源和占位符。
 
 应用适配须提供目标应用和系统版本、具体输入位置、可编辑与不可编辑反例，以及完整录音／回填验证。不要提交输入正文、密码、窗口标题、网页地址或私人配置。
