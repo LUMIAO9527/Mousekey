@@ -76,6 +76,8 @@ internal sealed class Runtime : IDisposable
         menu.Opening += (_, _) => anchor = TrayPlacement.IconBounds();
         menu.Items.Add("打开设置", null, (_, _) => OpenFromTray?.Invoke(anchor));
         menu.Items.Add("隐藏托盘图标", null, (_, _) => Save(Prefs with { ShowTrayIcon = false }));
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("退出 Mousekey", null, (_, _) => Quit?.Invoke());
         tray = new Forms.NotifyIcon { Text = "Mousekey", Icon = icon, ContextMenuStrip = menu, Visible = prefs.ShowTrayIcon };
         tray.MouseClick += (_,e) => { if(e.Button == Forms.MouseButtons.Left) OpenFromTray?.Invoke(TrayPlacement.IconBounds()); };
     }
